@@ -59,7 +59,7 @@ module.exports = function bpm({ db, mailer }) {
   async function auth(req, _res, next) {
     const t = cookie(req).bpsid;
     if (t) {
-      const { rows } = await db().query(`SELECT u.email, u.nombre, u.rol FROM sesiones s JOIN usuarios u ON u.email = s.email
+      const { rows } = await db().query(`SELECT u.email, u.nombre, u.rol, u.telefono, u.foto FROM sesiones s JOIN usuarios u ON u.email = s.email
         WHERE s.token_hash = $1 AND s.expira > now() AND u.activo`, [sha(t)]).catch(() => ({ rows: [] }));
       req.user = rows[0];
     }
@@ -123,6 +123,28 @@ module.exports = function bpm({ db, mailer }) {
     res.setHeader('Set-Cookie', 'bpsid=; HttpOnly; Path=/; Max-Age=0'); res.json({ ok: true });
   });
   r.get('/api/auth/yo', requireUser, (req, res) => res.json(req.user));
+  // Mi perfil: nombre, foto, teléfono y correo (el correo es el usuario de acceso)
+  r.post('/api/perfil', requireUser, async (req, res) => {
+    const b = req.body || {}, nombre = String(b.nombre || '').trim().slice(0, 120), email = lower(b.email), telefono = tel(b.telefono);
+    if (!nombre || !isEmail(email)) return res.status(400).json({ error: 'Nombre y correo son obligatorios.' });
+    if (!telOk(telefono)) return res.status(400).json({ error: 'Teléfono no válido: use el formato 809-555-1234.' });
+    if (b.foto && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.foto)) return res.status(400).json({ error: 'Foto no válida: use PNG, JPG o WEBP.' });
+    if (b.foto && b.foto.length > 400e3) return res.status(400).json({ error: 'La foto es muy grande.' });
+    const c = await db().connect();
+    try {
+      await c.query('BEGIN');
+      if (email !== req.user.email) {
+        if ((await c.query('SELECT 1 FROM usuarios WHERE email=$1', [email])).rowCount) { await c.query('ROLLBACK'); return res.status(400).json({ error: 'Ese correo ya pertenece a otro usuario.' }); }
+        await c.query('UPDATE usuarios SET email=$2 WHERE email=$1', [req.user.email, email]); // las sesiones siguen por ON UPDATE CASCADE
+        await c.query('UPDATE etapas SET responsable_email=$2 WHERE responsable_email=$1', [req.user.email, email]);
+        await c.query('UPDATE cotizaciones SET creado_por=$2 WHERE creado_por=$1', [req.user.email, email]);
+      }
+      await c.query('UPDATE usuarios SET nombre=$2, telefono=$3, foto=COALESCE($4, foto) WHERE email=$1', [email, nombre, telefono || null, b.foto === '' ? null : b.foto || null]);
+      if (b.foto === '') await c.query('UPDATE usuarios SET foto=NULL WHERE email=$1', [email]);
+      await c.query('COMMIT');
+    } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
+    res.json({ ok: true });
+  });
 
   // ── Usuarios (admin) ─────────────────────────────────────────────────────
   r.get('/api/usuarios', requireRole('gerencia'), async (_q, res) => res.json((await db().query('SELECT email,nombre,rol,telefono,activo,(clave_hash IS NOT NULL) AS tiene_clave FROM usuarios ORDER BY activo DESC, nombre')).rows));
@@ -137,6 +159,20 @@ module.exports = function bpm({ db, mailer }) {
       ON CONFLICT (email) DO UPDATE SET nombre=EXCLUDED.nombre, rol=EXCLUDED.rol, activo=EXCLUDED.activo, telefono=EXCLUDED.telefono`, [email, nombre, rol, req.body?.activo !== false, telefono || null]);
     if (clave) await db().query('UPDATE usuarios SET clave_hash=$2 WHERE email=$1', [email, hashClave(clave)]);
     if (req.body?.activo === false) await db().query('DELETE FROM sesiones WHERE email=$1', [email]);
+    res.json({ ok: true });
+  });
+
+  // ── Datos de la empresa ──────────────────────────────────────────────────
+  const CAMPOS_EMP = ['nombre', 'rnc', 'direccion', 'telefono', 'correo', 'sitio', 'contacto_nombre', 'contacto_cargo', 'contacto_telefono', 'contacto_correo'];
+  r.get('/api/empresa', async (_q, res) => res.json((await db().query('SELECT * FROM empresa WHERE id=1')).rows[0] || {})); // pública: la usan el acceso y la página del cliente
+  r.post('/api/empresa', requireRole('gerencia'), async (req, res) => {
+    const b = req.body || {}, v = CAMPOS_EMP.map(k => String(b[k] ?? '').trim().slice(0, k === 'direccion' ? 300 : 160) || null);
+    if (!v[0]) return res.status(400).json({ error: 'El nombre de la empresa es obligatorio.' });
+    for (const k of ['correo', 'contacto_correo']) if (b[k] && !isEmail(b[k])) return res.status(400).json({ error: 'Correo no válido.' });
+    if (b.logo && !/^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(b.logo)) return res.status(400).json({ error: 'Logo no válido: use PNG, JPG, WEBP o SVG.' });
+    if (b.logo && b.logo.length > 700e3) return res.status(400).json({ error: 'El logo es muy grande (máx. 500 KB).' });
+    await db().query(`UPDATE empresa SET ${CAMPOS_EMP.map((k, i) => `${k}=$${i + 1}`).join(',')}${b.logo !== undefined ? `, logo=$${CAMPOS_EMP.length + 1}` : ''} WHERE id=1`,
+      b.logo !== undefined ? [...v, b.logo || null] : v);
     res.json({ ok: true });
   });
 

@@ -7,7 +7,7 @@
  <form id="fclave"><label for="em0">Correo</label><input id="em0" type="email" autocomplete="username" required>
   <label for="cl" style="margin-top:10px">Contraseña</label><input id="cl" type="password" autocomplete="current-password" required>
   <p><button class="btn" style="width:100%">Entrar</button></p>
-  <p style="text-align:center"><a href="#" id="porCodigo" style="color:var(--green);font-size:13px">Prefiero recibir un código por correo</a></p></form>
+  <p style="color:var(--muted);font-size:12px;text-align:center">¿Olvidó su contraseña? Pídala a la Gerencia de Proyectos.</p></form>
  <form id="paso1" style="display:none"><p>Le enviaremos un código de 6 dígitos a su correo autorizado.</p>
   <label for="em">Correo</label><input id="em" type="email" autocomplete="email" required>
   <p><button class="btn" style="width:100%">Enviar código</button></p></form>
@@ -23,6 +23,6 @@ const post=async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'Content-T
 $('paso1').onsubmit=async e=>{e.preventDefault();try{const j=await post('api/auth/solicitar',{email:$('em').value});$('info').textContent=j.message;$('paso1').style.display='none';$('paso2').style.display='block';$('cod').focus();msg('')}catch(x){msg(x.message)}};
 $('paso2').onsubmit=async e=>{e.preventDefault();try{await post('api/auth/verificar',{email:$('em').value,codigo:$('cod').value});const r=new URLSearchParams(location.search).get('r');location.href=r&&r.startsWith('/')&&!r.startsWith('//')?r:'/'}catch(x){msg(x.message)}};
 $('fclave').onsubmit=async e=>{e.preventDefault();try{await post('api/auth/login',{email:$('em0').value,clave:$('cl').value});const r=new URLSearchParams(location.search).get('r');location.href=r&&r.startsWith('/')&&!r.startsWith('//')?r:'/cotizaciones.html'}catch(x){msg(x.message)}};
-$('porCodigo').onclick=e=>{e.preventDefault();$('fclave').style.display='none';$('paso1').style.display='block';$('em').value=$('em0').value;msg('')};
 $('otro').onclick=()=>{$('paso2').style.display='none';$('paso1').style.display='block';msg('')};
+fetch('api/empresa').then(r=>r.json()).then(e=>{if(e.logo)document.querySelectorAll('img[src="logo-bpstec.png"]').forEach(i=>i.src=e.logo);const f=document.querySelector('footer');if(f&&e.nombre)f.textContent=[e.nombre,e.telefono,e.correo,e.contacto_nombre&&('Contacto: '+e.contacto_nombre+(e.contacto_telefono?' '+e.contacto_telefono:''))].filter(Boolean).join(' · ')}).catch(()=>{});
 </script></body></html>

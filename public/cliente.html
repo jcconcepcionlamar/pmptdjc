@@ -25,4 +25,5 @@ const m=(n,c)=>c+' '+Number(n).toLocaleString('es-DO',{minimumFractionDigits:2,m
   box.innerHTML=`<h2>¡Gracias!</h2><p>Su respuesta quedó registrada${accion==='aprobar'?' y el equipo de BPSTEC continuará con el proceso':'. El equipo de BPSTEC le contactará'}.</p>`};
  document.getElementById('ok').onclick=()=>go('aprobar'); document.getElementById('no').onclick=()=>go('rechazar');
 })();
+fetch('api/empresa').then(r=>r.json()).then(e=>{if(e.logo)document.querySelectorAll('img[src="logo-bpstec.png"]').forEach(i=>i.src=e.logo);const f=document.querySelector('footer');if(f&&e.nombre)f.textContent=[e.nombre,e.telefono,e.correo,e.contacto_nombre&&('Contacto: '+e.contacto_nombre+(e.contacto_telefono?' '+e.contacto_telefono:''))].filter(Boolean).join(' · ')}).catch(()=>{});
 </script></body></html>

@@ -126,3 +126,14 @@ ALTER TABLE usuarios     ADD COLUMN IF NOT EXISTS telefono VARCHAR(20);
 ALTER TABLE etapas       ADD COLUMN IF NOT EXISTS responsable_telefono VARCHAR(20);
 ALTER TABLE cotizaciones ADD COLUMN IF NOT EXISTS cliente_telefono VARCHAR(20);
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS clave_hash TEXT;  -- acceso con contraseña (scrypt)
+-- Perfil: foto (imagen pequeña en data URL) y cambio de correo con sus sesiones
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS foto TEXT;
+ALTER TABLE sesiones DROP CONSTRAINT IF EXISTS sesiones_email_fkey;
+ALTER TABLE sesiones ADD CONSTRAINT sesiones_email_fkey FOREIGN KEY (email) REFERENCES usuarios(email) ON UPDATE CASCADE ON DELETE CASCADE;
+-- Datos de la empresa (encabezado de cotizaciones, página del cliente y acceso)
+CREATE TABLE IF NOT EXISTS empresa (
+  id INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  nombre VARCHAR(160) NOT NULL DEFAULT 'BPSTEC', rnc VARCHAR(20), direccion VARCHAR(300), telefono VARCHAR(30), correo VARCHAR(160), sitio VARCHAR(160),
+  logo TEXT, contacto_nombre VARCHAR(120), contacto_cargo VARCHAR(120), contacto_telefono VARCHAR(30), contacto_correo VARCHAR(160)
+);
+INSERT INTO empresa (id, nombre) VALUES (1, 'Business Processing Systems & Technology (BPSTEC)') ON CONFLICT (id) DO NOTHING;

@@ -11,9 +11,9 @@ tr.inac{opacity:.5}.acts{display:flex;gap:6px;flex-wrap:wrap}.acts .btn{padding:
 @media print{.top,.band,.tabs,.acts,.noprint,footer{display:none!important}body{background:#fff}.card{border:0}}
 </style></head><body>
 <div class="top"><span class="lg"><img src="logo-bpstec.png" alt="BPSTEC"></span><div><h1>Cotizaciones · Flujo de aprobación</h1><small>Gerencia de Proyectos (Juan Carlos) · Dirección General BPSTEC (Wagner/Yusepiz)</small></div>
-<span class="sp"></span><span id="yo"></span><a href="/">Tablero</a><button class="lnk" id="miClave">Mi contraseña</button><button class="lnk" id="salir">Salir</button></div><div class="band"></div>
+<span class="sp"></span><span id="yo"></span><a href="/">Tablero</a><button class="lnk" id="miClave" style="display:flex;align-items:center;gap:8px"><img id="miFoto" alt="" style="width:26px;height:26px;border-radius:50%;object-fit:cover;display:none">Mi perfil</button><button class="lnk" id="salir">Salir</button></div><div class="band"></div>
 <main>
-<div class="tabs" role="tablist"><button data-v="bandeja" aria-selected="true">📥 Mi bandeja de aprobación</button><button data-v="lista">Todas las cotizaciones</button><button data-v="form">+ Nueva cotización</button><button data-v="admin" id="tAdmin" hidden>Responsables y usuarios</button></div>
+<div class="tabs" role="tablist"><button data-v="bandeja" aria-selected="true">📥 Mi bandeja de aprobación</button><button data-v="lista">Todas las cotizaciones</button><button data-v="form">+ Nueva cotización</button><button data-v="admin" id="tAdmin" hidden>Empresa, responsables y usuarios</button></div>
 
 <section id="v-lista">
  <div class="kpis" id="kpis"></div>
@@ -40,7 +40,22 @@ tr.inac{opacity:.5}.acts{display:flex;gap:6px;flex-wrap:wrap}.acts .btn{padding:
 
 <section id="v-det" hidden><div class="card" id="det"></div></section>
 
+<section id="v-perfil" hidden><div class="card" style="max-width:560px"><h2>Mi perfil</h2>
+ <form id="fp"><div style="display:flex;gap:16px;align-items:center;margin-bottom:12px"><img id="pfFoto" alt="Foto de perfil" style="width:84px;height:84px;border-radius:50%;object-fit:cover;background:var(--soft)">
+  <div><label for="pfArch">Foto</label><input id="pfArch" type="file" accept="image/png,image/jpeg,image/webp"><button type="button" class="btn sec" id="pfQuitar" style="margin-top:6px">Quitar foto</button></div></div>
+  <div class="grid"><div><label for="pfN">Nombre</label><input id="pfN" required></div><div><label for="pfE">Correo (usuario de acceso)</label><input id="pfE" type="email" required></div><div><label for="pfT">Teléfono / WhatsApp</label><input id="pfT" placeholder="809-555-1234"></div></div>
+  <p><button class="btn">Guardar perfil</button></p><div class="msg" id="pfMsg"></div></form>
+ <h2 style="margin-top:18px">Cambiar contraseña</h2><form id="fcl" class="grid"><div><label for="clA">Contraseña actual</label><input id="clA" type="password" autocomplete="current-password"></div><div><label for="clN">Nueva (mín. 8)</label><input id="clN" type="password" minlength="8" autocomplete="new-password" required></div><div style="align-self:end"><button class="btn">Cambiar</button></div></form><div class="msg" id="clMsg"></div></div></section>
 <section id="v-admin" hidden>
+ <div class="card"><h2>Datos de la empresa</h2><p style="color:var(--muted);font-size:13px">Aparecen en el encabezado de cada cotización, en la página del cliente y en el acceso.</p>
+  <form id="fe2"><div style="display:flex;gap:16px;align-items:center;margin-bottom:12px"><img id="emLogo" alt="Logo de la empresa" style="height:60px;max-width:200px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px">
+   <div><label for="emArch">Logo</label><input id="emArch" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"></div></div>
+  <div class="grid"><div><label for="em_nombre">Nombre *</label><input id="em_nombre" required></div><div><label for="em_rnc">RNC</label><input id="em_rnc"></div>
+   <div><label for="em_telefono">Teléfono</label><input id="em_telefono"></div><div><label for="em_correo">Correo</label><input id="em_correo" type="email"></div><div><label for="em_sitio">Sitio web</label><input id="em_sitio"></div></div>
+  <p><label for="em_direccion">Dirección</label><input id="em_direccion"></p>
+  <h2 style="font-size:15px;margin-top:6px">Contacto humano</h2><div class="grid"><div><label for="em_contacto_nombre">Nombre</label><input id="em_contacto_nombre"></div><div><label for="em_contacto_cargo">Cargo</label><input id="em_contacto_cargo"></div>
+   <div><label for="em_contacto_telefono">Teléfono / WhatsApp</label><input id="em_contacto_telefono"></div><div><label for="em_contacto_correo">Correo</label><input id="em_contacto_correo" type="email"></div></div>
+  <p><button class="btn">Guardar datos de la empresa</button></p><div class="msg" id="emMsg"></div></form></div>
  <div class="card"><h2>Responsables por etapa</h2><p style="color:var(--muted);font-size:13px">Cada vez que una cotización llega a una etapa, se avisa al responsable por correo y por WhatsApp. Las etapas del cliente usan el correo y el teléfono de cada cotización.</p><table id="tEt"></table></div>
  <div class="card"><h2>Usuarios con acceso</h2><p style="color:var(--muted);font-size:13px">Solo los correos activos pueden entrar; reciben un código de 6 dígitos en su correo.</p>
   <form id="fu" class="grid"><div><label for="ue">Correo</label><input id="ue" type="email" required></div><div><label for="un">Nombre</label><input id="un" required></div>
@@ -61,7 +76,7 @@ const EST={en_proceso:['En proceso','#fdebd9','#a85a1c'],cerrada:['Cerrada','#d8
 const wa=(tel,txt)=>tel?`https://wa.me/${tel}?text=${encodeURIComponent(txt)}`:`https://wa.me/?text=${encodeURIComponent(txt)}`;
 
 let BANDEJA=true;
-function vista(v){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));if(v==='bandeja'||v==='lista'){BANDEJA=v==='bandeja';lista();v='lista'}['lista','form','det','admin'].forEach(x=>$('v-'+x).hidden=x!==v)}
+function vista(v){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));if(v==='bandeja'||v==='lista'){BANDEJA=v==='bandeja';lista();v='lista'}['lista','form','det','admin','perfil'].forEach(x=>$('v-'+x).hidden=x!==v)}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='form')nueva();else{location.hash='';vista(b.dataset.v);if(b.dataset.v==='admin')admin()}});
 $('salir').onclick=async()=>{await api('api/auth/salir',{});location.href='/login.html'};
 
@@ -101,7 +116,7 @@ async function detalle(id){const c=COT.find(x=>x.id===id);if(!c)return;const ev=
  const tel=c.externa?c.cliente_telefono:(ET.find(e=>e.codigo===c.etapa)||{}).responsable_telefono;
  $('det').innerHTML=`<div class="acts noprint" style="justify-content:space-between"><button class="btn sec" id="volver">← Volver</button><span class="acts"><button class="btn sec" onclick="print()">Imprimir / PDF</button>
   ${c.externa&&c.estado==='en_proceso'&&c.activo?`<button class="btn" id="enlCli">Enlace para el cliente (WhatsApp)</button>`:''}${c.estado==='en_proceso'?`<button class="btn sec" id="reenv">Reenviar aviso (correo + WhatsApp)</button><a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="${wa(tel,txt)}">WhatsApp manual</a>`:''}</span></div>
-  <div style="display:flex;align-items:center;gap:14px;margin:14px 0"><img src="logo-bpstec.png" alt="BPSTEC" style="height:40px"><div><h2 style="margin:0">Cotización ${esc(c.numero)}</h2><small>${new Date(c.creado).toLocaleDateString('es-DO')} · ${esc(c.titulo)}</small></div></div>
+  <div style="display:flex;align-items:center;gap:14px;margin:14px 0"><img class="logoEmp" src="${EMP.logo||'logo-bpstec.png'}" alt="Logo" style="height:40px;max-width:180px;object-fit:contain"><div style="flex:1"><h2 style="margin:0">Cotización ${esc(c.numero)}</h2><small>${new Date(c.creado).toLocaleDateString('es-DO')} · ${esc(c.titulo)}</small></div><div style="text-align:right;font-size:12px;color:var(--muted)"><b style="color:var(--dark)">${esc(EMP.nombre||'')}</b>${EMP.rnc?'<br>RNC '+esc(EMP.rnc):''}${EMP.direccion?'<br>'+esc(EMP.direccion):''}${EMP.telefono?'<br>'+esc(EMP.telefono):''}${EMP.correo?' · '+esc(EMP.correo):''}${EMP.contacto_nombre?`<br>Contacto: ${esc(EMP.contacto_nombre)}${EMP.contacto_cargo?', '+esc(EMP.contacto_cargo):''}${EMP.contacto_telefono?' · '+esc(EMP.contacto_telefono):''}`:''}</div></div>
   <p><b>Cliente:</b> ${esc(c.cliente)} · ${esc(c.cliente_email)}${c.cliente_telefono?' · +'+esc(c.cliente_telefono):''}${c.ticket_jira?` · <b>Ticket:</b> ${esc(c.ticket_jira)}`:''} · <b>Escenario:</b> ${c.escenario==='emergencia'?'Emergencia pre-autorizada':'Requerimiento o mejora'}</p>
   <div class="flow">${c.secuencia.map((s,k)=>`<span class="${cerr&&c.estado==='cerrada'||k<i?'done':k===i&&!cerr?'now':''}">${k+1}. ${esc(nm[s])}</span>`).join('')}</div>
   <p><b>Estado:</b> ${EST[c.estado][0]}${c.estado==='en_proceso'?` · <b>Responsable actual:</b> ${c.externa?esc(c.cliente)+' (responde desde el enlace de su correo o WhatsApp)':esc(c.responsable_nombre||'—')}`:''}</p>
@@ -119,7 +134,12 @@ async function detalle(id){const c=COT.find(x=>x.id===id);if(!c)return;const ev=
 window.onhashchange=()=>{const id=+location.hash.slice(1);if(id)detalle(id)};
 
 // ── administración ──
+const CE=['nombre','rnc','direccion','telefono','correo','sitio','contacto_nombre','contacto_cargo','contacto_telefono','contacto_correo'];let EMP={},emLogo;
+async function cargaEmp(){EMP=await api('api/empresa');document.querySelectorAll('img[src="logo-bpstec.png"],img.logoEmp').forEach(i=>{i.classList.add('logoEmp');if(EMP.logo)i.src=EMP.logo})}
+$('emArch').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{emLogo=r.result;$('emLogo').src=emLogo};r.readAsDataURL(f)};
+$('fe2').onsubmit=async e=>{e.preventDefault();const b=Object.fromEntries(CE.map(k=>[k,$('em_'+k).value]));if(emLogo!==undefined)b.logo=emLogo;try{await api('api/empresa',b);await cargaEmp();msg('emMsg','Datos guardados.',true)}catch(x){msg('emMsg',x.message)}};
 async function admin(){
+ await cargaEmp();emLogo=undefined;CE.forEach(k=>$('em_'+k).value=EMP[k]||'');$('emLogo').src=EMP.logo||'logo-bpstec.png';
  ET=await api('api/etapas');
  $('tEt').innerHTML=`<thead><tr><th>#</th><th>Etapa</th><th>Responsable</th><th>Correo</th><th>WhatsApp</th><th>Activa</th><th></th></tr></thead><tbody>${ET.map(e=>e.externa?`<tr><td>${e.orden}</td><td>${esc(e.nombre)}</td><td colspan="4"><i>El cliente de cada cotización</i></td><td></td></tr>`:
   `<tr data-c="${e.codigo}"><td>${e.orden}</td><td>${esc(e.nombre)}</td><td><input class="n" value="${esc(e.responsable_nombre||'')}" aria-label="Responsable"></td><td><input class="e" type="email" value="${esc(e.responsable_email||'')}" aria-label="Correo"></td><td><input class="t" value="${esc(e.responsable_telefono||'')}" placeholder="809-555-1234" aria-label="WhatsApp"></td>
@@ -134,8 +154,13 @@ $('tU').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.t){const u=JSON.parse(b.dataset.t);try{await api('api/usuarios',{...u,activo:!u.activo});admin()}catch(x){alert(x.message)}}};
 $('fu').onsubmit=async e=>{e.preventDefault();try{await api('api/usuarios',{email:$('ue').value,nombre:$('un').value,telefono:$('ut').value,rol:$('ur').value,clave:$('uc').value,activo:true});$('fu').reset();msg('umsg','Usuario guardado.',true);admin()}catch(x){msg('umsg',x.message)}};
 
-$('miClave').onclick=async()=>{const actual=prompt('Contraseña actual (en blanco si no tiene):');if(actual===null)return;const nueva=prompt('Nueva contraseña (mínimo 8 caracteres):');if(!nueva)return;try{await api('api/auth/clave',{actual,nueva});alert('Contraseña actualizada.')}catch(x){alert(x.message)}};
-(async()=>{YO=await api('api/auth/yo');$('yo').textContent=YO.nombre+' · '+(ROL[YO.rol]||YO.rol);$('tAdmin').hidden=!['admin','gerencia'].includes(YO.rol);
+let pfFoto;const pinta=()=>{$('yo').textContent=YO.nombre+' · '+(ROL[YO.rol]||YO.rol);$('miFoto').src=YO.foto||'';$('miFoto').style.display=YO.foto?'block':'none'};
+$('miClave').onclick=()=>{pfFoto=undefined;$('pfN').value=YO.nombre;$('pfE').value=YO.email;$('pfT').value=YO.telefono||'';$('pfFoto').src=YO.foto||'logo-bpstec.png';msg('pfMsg','');vista('perfil')};
+$('pfArch').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,256/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);pfFoto=cv.toDataURL('image/jpeg',0.85);$('pfFoto').src=pfFoto;URL.revokeObjectURL(im.src)};im.src=URL.createObjectURL(f)};
+$('pfQuitar').onclick=()=>{pfFoto='';$('pfFoto').src='logo-bpstec.png'};
+$('fp').onsubmit=async e=>{e.preventDefault();try{await api('api/perfil',{nombre:$('pfN').value,email:$('pfE').value,telefono:$('pfT').value,foto:pfFoto});YO=await api('api/auth/yo');pinta();msg('pfMsg','Perfil guardado.',true)}catch(x){msg('pfMsg',x.message)}};
+$('fcl').onsubmit=async e=>{e.preventDefault();try{await api('api/auth/clave',{actual:$('clA').value,nueva:$('clN').value});$('fcl').reset();msg('clMsg','Contraseña actualizada.',true)}catch(x){msg('clMsg',x.message)}};
+(async()=>{YO=await api('api/auth/yo');pinta();await cargaEmp();$('tAdmin').hidden=!['admin','gerencia'].includes(YO.rol);
  if(!['admin','gerencia','lider','direccion'].includes(YO.rol))document.querySelector('[data-v=form]').hidden=true;
  ET=await api('api/etapas');ET.forEach(e=>$('fe').add(new Option(e.nombre,e.codigo)));await cargar()})();
 </script></body></html>
