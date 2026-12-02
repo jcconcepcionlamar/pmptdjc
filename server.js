@@ -8,7 +8,7 @@
 //   POST /api/config/test/:qué  prueba de base de datos, Jira o correo
 //   POST /api/send-report       envía por correo el PDF de gráficas y el Excel de datos
 //   POST /api/sync              sincroniza Jira -> PostgreSQL
-require('dotenv').config();
+require('dotenv').config({ path: process.env.ENV_FILE || require('path').join(__dirname, '.env') }); // ENV_FILE: .env persistente fuera del código
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
@@ -21,8 +21,8 @@ const app = express();
 app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT || 3080);
 const HOST = process.env.HOST || '127.0.0.1'; // detrás de Caddy/Nginx en el VPS
-const ENV_FILE = path.join(__dirname, '.env');
-const DATA_DIR = path.join(__dirname, 'data');
+const ENV_FILE = process.env.ENV_FILE || path.join(__dirname, '.env');
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const BRAND_FILE = path.join(DATA_DIR, 'branding.json');
 
 app.use(express.json({ limit: '30mb' }));

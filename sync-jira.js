@@ -1,7 +1,7 @@
 // Sincronización Jira (portaldeserviciosbpstec.atlassian.net) -> PostgreSQL
 // Uso directo:  node sync-jira.js      (también lo usa el botón "Sincronizar con Jira")
 // Credenciales: SOLO en el archivo .env (nunca en el código ni en el repositorio).
-require('dotenv').config();
+require('dotenv').config({ path: process.env.ENV_FILE || require('path').join(__dirname, '.env') }); // ENV_FILE: .env persistente fuera del código
 const { Pool } = require('pg');
 
 const mkPool = () => new Pool({
