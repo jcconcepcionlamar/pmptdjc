@@ -3,8 +3,12 @@
 <style>.box{max-width:420px;margin:60px auto}.box .card{padding:26px}.box p{color:var(--muted);line-height:1.5}#paso2{display:none}</style></head><body>
 <div class="top"><span class="lg"><img src="logo-bpstec.png" alt="BPSTEC"></span><div><h1>Command Center BPSTEC</h1><small>Proyectos · Soporte · Cotizaciones</small></div></div><div class="band"></div>
 <div class="box"><div class="card">
- <h2>Entrar con su correo</h2>
- <form id="paso1"><p>Le enviaremos un código de 6 dígitos a su correo autorizado.</p>
+ <h2>Entrar</h2>
+ <form id="fclave"><label for="em0">Correo</label><input id="em0" type="email" autocomplete="username" required>
+  <label for="cl" style="margin-top:10px">Contraseña</label><input id="cl" type="password" autocomplete="current-password" required>
+  <p><button class="btn" style="width:100%">Entrar</button></p>
+  <p style="text-align:center"><a href="#" id="porCodigo" style="color:var(--green);font-size:13px">Prefiero recibir un código por correo</a></p></form>
+ <form id="paso1" style="display:none"><p>Le enviaremos un código de 6 dígitos a su correo autorizado.</p>
   <label for="em">Correo</label><input id="em" type="email" autocomplete="email" required>
   <p><button class="btn" style="width:100%">Enviar código</button></p></form>
  <form id="paso2"><p id="info"></p>
@@ -18,5 +22,7 @@ const $=id=>document.getElementById(id), msg=(t,ok)=>{$('msg').textContent=t;$('
 const post=async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j};
 $('paso1').onsubmit=async e=>{e.preventDefault();try{const j=await post('api/auth/solicitar',{email:$('em').value});$('info').textContent=j.message;$('paso1').style.display='none';$('paso2').style.display='block';$('cod').focus();msg('')}catch(x){msg(x.message)}};
 $('paso2').onsubmit=async e=>{e.preventDefault();try{await post('api/auth/verificar',{email:$('em').value,codigo:$('cod').value});const r=new URLSearchParams(location.search).get('r');location.href=r&&r.startsWith('/')&&!r.startsWith('//')?r:'/'}catch(x){msg(x.message)}};
+$('fclave').onsubmit=async e=>{e.preventDefault();try{await post('api/auth/login',{email:$('em0').value,clave:$('cl').value});const r=new URLSearchParams(location.search).get('r');location.href=r&&r.startsWith('/')&&!r.startsWith('//')?r:'/cotizaciones.html'}catch(x){msg(x.message)}};
+$('porCodigo').onclick=e=>{e.preventDefault();$('fclave').style.display='none';$('paso1').style.display='block';$('em').value=$('em0').value;msg('')};
 $('otro').onclick=()=>{$('paso2').style.display='none';$('paso1').style.display='block';msg('')};
 </script></body></html>

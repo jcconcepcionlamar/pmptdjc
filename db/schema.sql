@@ -125,3 +125,4 @@ CREATE TABLE IF NOT EXISTS cliente_tokens (
 ALTER TABLE usuarios     ADD COLUMN IF NOT EXISTS telefono VARCHAR(20);
 ALTER TABLE etapas       ADD COLUMN IF NOT EXISTS responsable_telefono VARCHAR(20);
 ALTER TABLE cotizaciones ADD COLUMN IF NOT EXISTS cliente_telefono VARCHAR(20);
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS clave_hash TEXT;  -- acceso con contraseña (scrypt)

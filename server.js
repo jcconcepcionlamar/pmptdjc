@@ -188,5 +188,7 @@ app.post('/api/sync', B.requireRole('gerencia', 'lider'), async (_req, res) => {
   await db().query(fs.readFileSync(path.join(__dirname, 'db', 'schema.sql'), 'utf8'));
   const admin = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
   if (admin) await db().query(`INSERT INTO usuarios (email, nombre, rol) VALUES ($1, $2, 'admin') ON CONFLICT (email) DO NOTHING`, [admin, process.env.ADMIN_NAME || 'Administrador']);
+  // Contraseña inicial del administrador (solo si aún no tiene una)
+  if (admin && process.env.ADMIN_PASSWORD) await db().query('UPDATE usuarios SET clave_hash=$2 WHERE email=$1 AND clave_hash IS NULL', [admin, bpm.hashClave(process.env.ADMIN_PASSWORD)]);
   app.listen(PORT, HOST, () => console.log(`BPSTEC Command Center en http://${HOST}:${PORT}`));
 })().catch(e => { console.error('No se pudo preparar la base de datos:', e.message); process.exit(1); });

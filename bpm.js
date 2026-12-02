@@ -26,6 +26,9 @@ async function whatsapp(to, texto) {
 }
 const ROLES = ['admin', 'gerencia', 'direccion', 'facturacion', 'lider', 'consulta'];
 const SESSION_H = 12, CODE_MIN = 10, CLIENT_DAYS = 15;
+const hashClave = c => { const salt = crypto.randomBytes(16).toString('hex'); return salt + ':' + crypto.scryptSync(String(c), salt, 32).toString('hex'); };
+const claveOk = (c, h) => { if (!h) return false; const [salt, k] = h.split(':'); const a = Buffer.from(k, 'hex'), b = crypto.scryptSync(String(c), salt, 32); return a.length === b.length && crypto.timingSafeEqual(a, b); };
+const fallos = new Map(); // email -> {n, hasta}: frena intentos de adivinar contraseñas
 
 function secuencia(c) {
   const base = c.escenario === 'emergencia'
@@ -88,11 +91,31 @@ module.exports = function bpm({ db, mailer }) {
       return res.status(400).json({ error: 'Código incorrecto.' });
     }
     await db().query('DELETE FROM login_codigos WHERE email=$1', [email]);
+    await abrirSesion(res, email); res.json({ ok: true });
+  });
+  async function abrirSesion(res, email) {
     const t = crypto.randomBytes(32).toString('hex');
     await db().query(`INSERT INTO sesiones VALUES ($1,$2, now() + interval '${SESSION_H} hours')`, [sha(t), email]);
     await db().query('DELETE FROM sesiones WHERE expira < now()');
     const secure = appUrl().startsWith('https') ? '; Secure' : '';
     res.setHeader('Set-Cookie', `bpsid=${t}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_H * 3600}${secure}`);
+  }
+  // Acceso con correo y contraseña (no depende del envío de correos)
+  r.post('/api/auth/login', async (req, res) => {
+    const email = lower(req.body?.email), f = fallos.get(email);
+    if (f && f.n >= 5 && f.hasta > Date.now()) return res.status(429).json({ error: 'Demasiados intentos. Espere 15 minutos.' });
+    const u = (await db().query('SELECT clave_hash FROM usuarios WHERE email=$1 AND activo', [email])).rows[0];
+    if (!u || !claveOk(req.body?.clave || '', u.clave_hash)) {
+      fallos.set(email, { n: (f && f.hasta > Date.now() ? f.n : 0) + 1, hasta: Date.now() + 15 * 60e3 });
+      return res.status(400).json({ error: 'Correo o contraseña incorrectos.' });
+    }
+    fallos.delete(email); await abrirSesion(res, email); res.json({ ok: true });
+  });
+  r.post('/api/auth/clave', requireUser, async (req, res) => {
+    const u = (await db().query('SELECT clave_hash FROM usuarios WHERE email=$1', [req.user.email])).rows[0];
+    if (u.clave_hash && !claveOk(req.body?.actual || '', u.clave_hash)) return res.status(400).json({ error: 'La contraseña actual no coincide.' });
+    if (String(req.body?.nueva || '').length < 8) return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 8 caracteres.' });
+    await db().query('UPDATE usuarios SET clave_hash=$2 WHERE email=$1', [req.user.email, hashClave(req.body.nueva)]);
     res.json({ ok: true });
   });
   r.post('/api/auth/salir', async (req, res) => {
@@ -102,14 +125,17 @@ module.exports = function bpm({ db, mailer }) {
   r.get('/api/auth/yo', requireUser, (req, res) => res.json(req.user));
 
   // ── Usuarios (admin) ─────────────────────────────────────────────────────
-  r.get('/api/usuarios', requireRole('gerencia'), async (_q, res) => res.json((await db().query('SELECT email,nombre,rol,telefono,activo FROM usuarios ORDER BY activo DESC, nombre')).rows));
+  r.get('/api/usuarios', requireRole('gerencia'), async (_q, res) => res.json((await db().query('SELECT email,nombre,rol,telefono,activo,(clave_hash IS NOT NULL) AS tiene_clave FROM usuarios ORDER BY activo DESC, nombre')).rows));
   r.post('/api/usuarios', requireRole('gerencia'), async (req, res) => {
     const email = lower(req.body?.email), nombre = String(req.body?.nombre || '').trim().slice(0, 120), rol = req.body?.rol;
     const telefono = tel(req.body?.telefono);
     if (!isEmail(email) || !nombre || !ROLES.includes(rol)) return res.status(400).json({ error: 'Correo, nombre y rol son obligatorios.' });
     if (!telOk(telefono)) return res.status(400).json({ error: 'Teléfono no válido: use el formato 809-555-1234 o con código de país.' });
+    const clave = String(req.body?.clave || '');
+    if (clave && clave.length < 8) return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres.' });
     await db().query(`INSERT INTO usuarios (email,nombre,rol,activo,telefono) VALUES ($1,$2,$3,$4,$5)
       ON CONFLICT (email) DO UPDATE SET nombre=EXCLUDED.nombre, rol=EXCLUDED.rol, activo=EXCLUDED.activo, telefono=EXCLUDED.telefono`, [email, nombre, rol, req.body?.activo !== false, telefono || null]);
+    if (clave) await db().query('UPDATE usuarios SET clave_hash=$2 WHERE email=$1', [email, hashClave(clave)]);
     if (req.body?.activo === false) await db().query('DELETE FROM sesiones WHERE email=$1', [email]);
     res.json({ ok: true });
   });
@@ -137,14 +163,17 @@ module.exports = function bpm({ db, mailer }) {
     <tr><td colspan="3" align="right" style="padding:6px">ITBIS ${Number(c.itbis_pct)}%</td><td align="right" style="padding:6px">${money(c.itbis, c.moneda)}</td></tr>
     <tr style="background:#e6f2ec;font-weight:bold"><td colspan="3" align="right" style="padding:6px">Total</td><td align="right" style="padding:6px">${money(c.total, c.moneda)}</td></tr></table>`;
 
+  async function enlaceCliente(c) {
+    const t = crypto.randomBytes(24).toString('hex');
+    await db().query(`INSERT INTO cliente_tokens VALUES ($1,$2,$3, now() + interval '${CLIENT_DAYS} days', FALSE)`, [sha(t), c.id, c.etapa]);
+    return `${appUrl()}/cliente.html?t=${t}`;
+  }
   async function notificar(c) {
     const e = await etapa(c.etapa);
     const head = `<h2 style="color:#103e3b;margin:0">${esc(c.numero)} · ${esc(c.titulo)}</h2><p><b>Cliente:</b> ${esc(c.cliente)}${c.ticket_jira ? ` · <b>Ticket:</b> ${esc(c.ticket_jira)}` : ''}${c.escenario === 'emergencia' ? ' · <b style="color:#c8372d">EMERGENCIA PRE-AUTORIZADA</b>' : ''}</p>
       <p><b>Etapa:</b> ${esc(e.nombre)}</p>${c.descripcion ? `<p>${esc(c.descripcion)}</p>` : ''}${resumenHtml(c)}`;
     if (e.externa) {
-      const t = crypto.randomBytes(24).toString('hex');
-      await db().query(`INSERT INTO cliente_tokens VALUES ($1,$2,$3, now() + interval '${CLIENT_DAYS} days', FALSE)`, [sha(t), c.id, c.etapa]);
-      const link = `${appUrl()}/cliente.html?t=${t}`;
+      const link = await enlaceCliente(c);
       const txt = c.etapa === 'aprobacion_cliente' ? 'Por favor revise y apruebe la cotización.' : 'Por favor confirme que recibió conforme el trabajo realizado.';
       await whatsapp(c.cliente_telefono, `BPSTEC · ${c.numero} · ${c.titulo}. ${txt} Total ${money(c.total, c.moneda)}. Responda aquí: ${link}`);
       return send(c.cliente_email, `BPSTEC · ${c.numero} · ${e.nombre}`, `<p>Estimado cliente,</p><p>${txt}</p>${head}
@@ -226,6 +255,12 @@ module.exports = function bpm({ db, mailer }) {
     if (accion !== 'aprobar' && !String(req.body?.comentario || '').trim()) return res.status(400).json({ error: 'Escriba el motivo.' });
     res.json({ etapa: await avanzar(c, accion, req.body?.comentario, req.user.email) });
   });
+  // Sin correo: el responsable copia el enlace y se lo envía al cliente por WhatsApp
+  r.post('/api/cotizaciones/:id/enlace-cliente', requireRole('gerencia', 'lider', 'direccion'), async (req, res) => {
+    const c = await getCot(req.params.id), e = c && await etapa(c.etapa);
+    if (!c || c.estado !== 'en_proceso' || !c.activo || !e.externa) return res.status(400).json({ error: 'La cotización no está esperando respuesta del cliente.' });
+    res.json({ link: await enlaceCliente(c) });
+  });
   r.post('/api/cotizaciones/:id/reenviar', requireUser, async (req, res) => {
     const c = await getCot(req.params.id); if (!c || c.estado !== 'en_proceso') return res.status(400).json({ error: 'La cotización no está en proceso.' });
     res.json({ enviado: await notificar(c) });
@@ -256,3 +291,5 @@ module.exports = function bpm({ db, mailer }) {
 module.exports.secuencia = secuencia;
 module.exports.totales = totales;
 module.exports.tel = tel;
+module.exports.hashClave = hashClave;
+module.exports.claveOk = claveOk;

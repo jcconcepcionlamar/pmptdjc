@@ -11,9 +11,9 @@ tr.inac{opacity:.5}.acts{display:flex;gap:6px;flex-wrap:wrap}.acts .btn{padding:
 @media print{.top,.band,.tabs,.acts,.noprint,footer{display:none!important}body{background:#fff}.card{border:0}}
 </style></head><body>
 <div class="top"><span class="lg"><img src="logo-bpstec.png" alt="BPSTEC"></span><div><h1>Cotizaciones · Flujo de aprobación</h1><small>Gerencia de Proyectos (Juan Carlos) · Dirección General BPSTEC (Wagner/Yusepiz)</small></div>
-<span class="sp"></span><span id="yo"></span><a href="/">Tablero</a><button class="lnk" id="salir">Salir</button></div><div class="band"></div>
+<span class="sp"></span><span id="yo"></span><a href="/">Tablero</a><button class="lnk" id="miClave">Mi contraseña</button><button class="lnk" id="salir">Salir</button></div><div class="band"></div>
 <main>
-<div class="tabs" role="tablist"><button data-v="lista" aria-selected="true">Cotizaciones</button><button data-v="form">+ Nueva cotización</button><button data-v="admin" id="tAdmin" hidden>Responsables y usuarios</button></div>
+<div class="tabs" role="tablist"><button data-v="bandeja" aria-selected="true">📥 Mi bandeja de aprobación</button><button data-v="lista">Todas las cotizaciones</button><button data-v="form">+ Nueva cotización</button><button data-v="admin" id="tAdmin" hidden>Responsables y usuarios</button></div>
 
 <section id="v-lista">
  <div class="kpis" id="kpis"></div>
@@ -44,7 +44,7 @@ tr.inac{opacity:.5}.acts{display:flex;gap:6px;flex-wrap:wrap}.acts .btn{padding:
  <div class="card"><h2>Responsables por etapa</h2><p style="color:var(--muted);font-size:13px">Cada vez que una cotización llega a una etapa, se avisa al responsable por correo y por WhatsApp. Las etapas del cliente usan el correo y el teléfono de cada cotización.</p><table id="tEt"></table></div>
  <div class="card"><h2>Usuarios con acceso</h2><p style="color:var(--muted);font-size:13px">Solo los correos activos pueden entrar; reciben un código de 6 dígitos en su correo.</p>
   <form id="fu" class="grid"><div><label for="ue">Correo</label><input id="ue" type="email" required></div><div><label for="un">Nombre</label><input id="un" required></div>
-  <div><label for="ut">WhatsApp</label><input id="ut" placeholder="809-555-1234"></div>
+  <div><label for="ut">WhatsApp</label><input id="ut" placeholder="809-555-1234"></div><div><label for="uc">Contraseña (mín. 8; en blanco = no cambiar)</label><input id="uc" type="password" autocomplete="new-password" minlength="8"></div>
   <div><label for="ur">Rol</label><select id="ur"><option value="consulta">Consulta</option><option value="lider">Líder (Laura / Yudermi)</option><option value="gerencia">Gerencia de Proyectos</option><option value="direccion">Dirección General</option><option value="facturacion">Facturación</option><option value="admin">Administrador</option></select></div>
   <div style="align-self:end"><button class="btn">Guardar usuario</button></div></form><div class="msg" id="umsg"></div><table id="tU" style="margin-top:10px"></table></div>
 </section>
@@ -60,21 +60,23 @@ const ROL={admin:'Administrador',gerencia:'Gerencia de Proyectos',direccion:'Dir
 const EST={en_proceso:['En proceso','#fdebd9','#a85a1c'],cerrada:['Cerrada','#d8efe4','#166c5e'],rechazada:['Rechazada','#fbd9d4','#a3271b']};
 const wa=(tel,txt)=>tel?`https://wa.me/${tel}?text=${encodeURIComponent(txt)}`:`https://wa.me/?text=${encodeURIComponent(txt)}`;
 
-function vista(v){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));['lista','form','det','admin'].forEach(x=>$('v-'+x).hidden=x!==v)}
+let BANDEJA=true;
+function vista(v){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));if(v==='bandeja'||v==='lista'){BANDEJA=v==='bandeja';lista();v='lista'}['lista','form','det','admin'].forEach(x=>$('v-'+x).hidden=x!==v)}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='form')nueva();else{location.hash='';vista(b.dataset.v);if(b.dataset.v==='admin')admin()}});
 $('salir').onclick=async()=>{await api('api/auth/salir',{});location.href='/login.html'};
 
 async function cargar(){COT=await api('api/cotizaciones'+($('fi').checked?'?inactivas=1':''));lista();const id=+location.hash.slice(1);if(id)detalle(id)}
 function lista(){
  const q=$('fq').value.toLowerCase(),fe=$('fe').value,fs=$('fs').value;
- const R=COT.filter(c=>(!fe||c.etapa===fe)&&(!fs||c.estado===fs)&&(!q||[c.numero,c.cliente,c.titulo,c.ticket_jira].join(' ').toLowerCase().includes(q)));
+ const mia=c=>c.estado==='en_proceso'&&c.activo&&(c.externa?['admin','gerencia','lider'].includes(YO.rol):(c.responsable_email?c.responsable_email===YO.email:['admin','gerencia','lider'].includes(YO.rol)));
+ const R=COT.filter(c=>(!BANDEJA||mia(c))&&(!fe||c.etapa===fe)&&(!fs||c.estado===fs)&&(!q||[c.numero,c.cliente,c.titulo,c.ticket_jira].join(' ').toLowerCase().includes(q)));
  const act=COT.filter(c=>c.estado==='en_proceso'&&c.activo),mias=act.filter(c=>(c.responsable_email||'')===YO.email);
  $('kpis').innerHTML=[[act.length,'En proceso'],[mias.length,'Pendientes de mi aprobación'],[act.filter(c=>c.escenario==='emergencia').length,'Emergencias en curso'],[COT.filter(c=>c.etapa==='facturacion'&&c.estado==='en_proceso').length,'Por facturar'],[m(act.reduce((a,c)=>a+Number(c.total),0)),'Monto en proceso (mezcla de monedas)']].map(([v,l])=>`<div class="kpi"><b>${v}</b>${l}</div>`).join('');
  $('tbl').innerHTML=`<thead><tr><th>Número</th><th>Cliente</th><th>Título</th><th>Etapa actual</th><th>Responsable</th><th class="right">Total</th><th>Estado</th><th class="noprint">Acciones</th></tr></thead><tbody>${R.map(c=>{const e=EST[c.estado];return `<tr class="${c.activo?'':'inac'}">
   <td><b>${esc(c.numero)}</b>${c.escenario==='emergencia'?'<br><span class="tag" style="background:#fbd9d4;color:#a3271b">EMERGENCIA</span>':''}</td><td>${esc(c.cliente)}</td><td>${esc(c.titulo)}${c.ticket_jira?`<br><small>${esc(c.ticket_jira)}</small>`:''}</td>
   <td>${esc(c.etapa_nombre)}</td><td>${c.externa?esc(c.cliente):esc(c.responsable_nombre||'—')}</td><td class="right">${m(c.total,c.moneda)}</td>
   <td><span class="tag" style="background:${e[1]};color:${e[2]}">${c.activo?e[0]:'Inactiva'}</span></td>
-  <td class="acts"><button class="btn sec" data-ver="${c.id}">Ver</button>${c.etapa==='elaboracion'&&c.estado==='en_proceso'&&c.activo?`<button class="btn sec" data-ed="${c.id}">Editar</button>`:''}<button class="btn ${c.activo?'danger':'sec'}" data-in="${c.id}" data-a="${!c.activo}">${c.activo?'Inactivar':'Reactivar'}</button></td></tr>`}).join('')||'<tr><td colspan="8">No hay cotizaciones con este filtro.</td></tr>'}</tbody>`;
+  <td class="acts"><button class="btn sec" data-ver="${c.id}">Ver</button>${c.etapa==='elaboracion'&&c.estado==='en_proceso'&&c.activo?`<button class="btn sec" data-ed="${c.id}">Editar</button>`:''}<button class="btn ${c.activo?'danger':'sec'}" data-in="${c.id}" data-a="${!c.activo}">${c.activo?'Inactivar':'Reactivar'}</button></td></tr>`}).join('')||`<tr><td colspan="8">${BANDEJA?'🎉 No tiene cotizaciones pendientes de su aprobación.':'No hay cotizaciones con este filtro.'}</td></tr>`}</tbody>`;
 }
 $('tbl').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.ver){location.hash=b.dataset.ver;detalle(+b.dataset.ver)}
@@ -98,7 +100,7 @@ async function detalle(id){const c=COT.find(x=>x.id===id);if(!c)return;const ev=
  const txt=`BPSTEC · ${c.numero} · ${c.titulo} (${c.cliente}). Etapa: ${c.etapa_nombre}. Total ${m(c.total,c.moneda)}. ${location.origin}/cotizaciones.html#${c.id}`;
  const tel=c.externa?c.cliente_telefono:(ET.find(e=>e.codigo===c.etapa)||{}).responsable_telefono;
  $('det').innerHTML=`<div class="acts noprint" style="justify-content:space-between"><button class="btn sec" id="volver">← Volver</button><span class="acts"><button class="btn sec" onclick="print()">Imprimir / PDF</button>
-  ${c.estado==='en_proceso'?`<button class="btn sec" id="reenv">Reenviar aviso (correo + WhatsApp)</button><a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="${wa(tel,txt)}">WhatsApp manual</a>`:''}</span></div>
+  ${c.externa&&c.estado==='en_proceso'&&c.activo?`<button class="btn" id="enlCli">Enlace para el cliente (WhatsApp)</button>`:''}${c.estado==='en_proceso'?`<button class="btn sec" id="reenv">Reenviar aviso (correo + WhatsApp)</button><a class="btn sec" style="text-decoration:none" target="_blank" rel="noopener" href="${wa(tel,txt)}">WhatsApp manual</a>`:''}</span></div>
   <div style="display:flex;align-items:center;gap:14px;margin:14px 0"><img src="logo-bpstec.png" alt="BPSTEC" style="height:40px"><div><h2 style="margin:0">Cotización ${esc(c.numero)}</h2><small>${new Date(c.creado).toLocaleDateString('es-DO')} · ${esc(c.titulo)}</small></div></div>
   <p><b>Cliente:</b> ${esc(c.cliente)} · ${esc(c.cliente_email)}${c.cliente_telefono?' · +'+esc(c.cliente_telefono):''}${c.ticket_jira?` · <b>Ticket:</b> ${esc(c.ticket_jira)}`:''} · <b>Escenario:</b> ${c.escenario==='emergencia'?'Emergencia pre-autorizada':'Requerimiento o mejora'}</p>
   <div class="flow">${c.secuencia.map((s,k)=>`<span class="${cerr&&c.estado==='cerrada'||k<i?'done':k===i&&!cerr?'now':''}">${k+1}. ${esc(nm[s])}</span>`).join('')}</div>
@@ -110,6 +112,7 @@ async function detalle(id){const c=COT.find(x=>x.id===id);if(!c)return;const ev=
    <p class="acts"><button class="btn" data-acc="aprobar">${c.etapa==='elaboracion'?'Enviar a la siguiente etapa':'Aprobar / validar'}</button><button class="btn warn" data-acc="devolver">Devolver a elaboración</button><button class="btn danger" data-acc="rechazar">Rechazar</button></p><div class="msg" id="amsg"></div></div>`:''}
   <h2 style="margin-top:16px">Historial</h2><div class="tl">${ev.map(x=>`<div><b>${new Date(x.fecha).toLocaleString('es-DO')}</b> · ${esc(nm[x.etapa]||x.etapa)} · <b>${esc(x.accion)}</b> por ${esc(x.usuario)}${x.comentario?` — ${esc(x.comentario)}`:''}</div>`).join('')}</div>`;
  vista('det');$('volver').onclick=()=>{location.hash='';vista('lista')};
+ if($('enlCli'))$('enlCli').onclick=async()=>{try{const j=await api(`api/cotizaciones/${id}/enlace-cliente`,{});const t=`BPSTEC · ${c.numero} · ${c.titulo}. ${c.etapa==='aprobacion_cliente'?'Por favor revise y apruebe la cotización':'Por favor confirme el recibido conforme del trabajo'} aquí: ${j.link}`;try{await navigator.clipboard.writeText(j.link)}catch(_){}window.open(wa(c.cliente_telefono,t),'_blank','noopener');alert('Enlace copiado y WhatsApp abierto. El enlace vence en 15 días y sirve una sola vez.')}catch(x){alert(x.message)}};
  if($('reenv'))$('reenv').onclick=async()=>{try{const j=await api(`api/cotizaciones/${id}/reenviar`,{});alert(j.enviado?'Aviso reenviado.':'No se pudo enviar el correo: revise la configuración SMTP o el responsable de la etapa.')}catch(x){alert(x.message)}};
  $('det').querySelectorAll('[data-acc]').forEach(b=>b.onclick=async()=>{try{await api(`api/cotizaciones/${id}/accion`,{accion:b.dataset.acc,comentario:$('com').value});await cargar();detalle(id)}catch(x){msg('amsg',x.message)}});
 }
@@ -122,15 +125,16 @@ async function admin(){
   `<tr data-c="${e.codigo}"><td>${e.orden}</td><td>${esc(e.nombre)}</td><td><input class="n" value="${esc(e.responsable_nombre||'')}" aria-label="Responsable"></td><td><input class="e" type="email" value="${esc(e.responsable_email||'')}" aria-label="Correo"></td><td><input class="t" value="${esc(e.responsable_telefono||'')}" placeholder="809-555-1234" aria-label="WhatsApp"></td>
   <td><input class="a" type="checkbox" ${e.activa?'checked':''} style="width:auto" aria-label="Activa"></td><td><button class="btn sec">Guardar</button></td></tr>`).join('')}</tbody>`;
  const us=await api('api/usuarios');
- $('tU').innerHTML=`<thead><tr><th>Nombre</th><th>Correo</th><th>WhatsApp</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${us.map(u=>`<tr class="${u.activo?'':'inac'}"><td>${esc(u.nombre)}</td><td>${esc(u.email)}</td><td>${u.telefono?'+'+esc(u.telefono):'—'}</td><td>${ROL[u.rol]||u.rol}</td><td>${u.activo?'Activo':'Inactivo'}</td>
+ $('tU').innerHTML=`<thead><tr><th>Nombre</th><th>Correo</th><th>WhatsApp</th><th>Contraseña</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${us.map(u=>`<tr class="${u.activo?'':'inac'}"><td>${esc(u.nombre)}</td><td>${esc(u.email)}</td><td>${u.telefono?'+'+esc(u.telefono):'—'}</td><td>${u.tiene_clave?'Asignada':'<b style="color:var(--red)">Falta</b>'}</td><td>${ROL[u.rol]||u.rol}</td><td>${u.activo?'Activo':'Inactivo'}</td>
   <td class="acts"><button class="btn sec" data-u='${esc(JSON.stringify(u))}'>Editar</button><button class="btn ${u.activo?'danger':'sec'}" data-t='${esc(JSON.stringify(u))}'>${u.activo?'Inactivar':'Reactivar'}</button></td></tr>`).join('')}</tbody>`;
 }
 $('tEt').onclick=async e=>{const b=e.target.closest('button'),tr=b&&b.closest('tr');if(!tr)return;try{await api('api/etapas/'+tr.dataset.c,{responsable_nombre:tr.querySelector('.n').value,responsable_email:tr.querySelector('.e').value,responsable_telefono:tr.querySelector('.t').value,activa:tr.querySelector('.a').checked});b.textContent='✓ Guardado';ET=await api('api/etapas')}catch(x){alert(x.message)}};
 $('tU').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.u){const u=JSON.parse(b.dataset.u);$('ue').value=u.email;$('un').value=u.nombre;$('ut').value=u.telefono||'';$('ur').value=u.rol;$('ue').focus()}
  if(b.dataset.t){const u=JSON.parse(b.dataset.t);try{await api('api/usuarios',{...u,activo:!u.activo});admin()}catch(x){alert(x.message)}}};
-$('fu').onsubmit=async e=>{e.preventDefault();try{await api('api/usuarios',{email:$('ue').value,nombre:$('un').value,telefono:$('ut').value,rol:$('ur').value,activo:true});$('fu').reset();msg('umsg','Usuario guardado.',true);admin()}catch(x){msg('umsg',x.message)}};
+$('fu').onsubmit=async e=>{e.preventDefault();try{await api('api/usuarios',{email:$('ue').value,nombre:$('un').value,telefono:$('ut').value,rol:$('ur').value,clave:$('uc').value,activo:true});$('fu').reset();msg('umsg','Usuario guardado.',true);admin()}catch(x){msg('umsg',x.message)}};
 
+$('miClave').onclick=async()=>{const actual=prompt('Contraseña actual (en blanco si no tiene):');if(actual===null)return;const nueva=prompt('Nueva contraseña (mínimo 8 caracteres):');if(!nueva)return;try{await api('api/auth/clave',{actual,nueva});alert('Contraseña actualizada.')}catch(x){alert(x.message)}};
 (async()=>{YO=await api('api/auth/yo');$('yo').textContent=YO.nombre+' · '+(ROL[YO.rol]||YO.rol);$('tAdmin').hidden=!['admin','gerencia'].includes(YO.rol);
  if(!['admin','gerencia','lider','direccion'].includes(YO.rol))document.querySelector('[data-v=form]').hidden=true;
  ET=await api('api/etapas');ET.forEach(e=>$('fe').add(new Option(e.nombre,e.codigo)));await cargar()})();
