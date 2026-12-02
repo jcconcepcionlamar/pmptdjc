@@ -66,11 +66,11 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset
 $('salir').onclick=async()=>{await api('api/auth/salir',{});location.href='/login.html'};
 
 async function cargar(){COT=await api('api/cotizaciones'+($('fi').checked?'?inactivas=1':''));lista();const id=+location.hash.slice(1);if(id)detalle(id)}
+const mia=c=>c.estado==='en_proceso'&&c.activo&&(c.externa?['admin','gerencia','lider'].includes(YO.rol):(c.responsable_email?c.responsable_email===YO.email:['admin','gerencia','lider'].includes(YO.rol)));
 function lista(){
  const q=$('fq').value.toLowerCase(),fe=$('fe').value,fs=$('fs').value;
- const mia=c=>c.estado==='en_proceso'&&c.activo&&(c.externa?['admin','gerencia','lider'].includes(YO.rol):(c.responsable_email?c.responsable_email===YO.email:['admin','gerencia','lider'].includes(YO.rol)));
  const R=COT.filter(c=>(!BANDEJA||mia(c))&&(!fe||c.etapa===fe)&&(!fs||c.estado===fs)&&(!q||[c.numero,c.cliente,c.titulo,c.ticket_jira].join(' ').toLowerCase().includes(q)));
- const act=COT.filter(c=>c.estado==='en_proceso'&&c.activo),mias=act.filter(c=>(c.responsable_email||'')===YO.email);
+ const act=COT.filter(c=>c.estado==='en_proceso'&&c.activo),mias=act.filter(mia);
  $('kpis').innerHTML=[[act.length,'En proceso'],[mias.length,'Pendientes de mi aprobación'],[act.filter(c=>c.escenario==='emergencia').length,'Emergencias en curso'],[COT.filter(c=>c.etapa==='facturacion'&&c.estado==='en_proceso').length,'Por facturar'],[m(act.reduce((a,c)=>a+Number(c.total),0)),'Monto en proceso (mezcla de monedas)']].map(([v,l])=>`<div class="kpi"><b>${v}</b>${l}</div>`).join('');
  $('tbl').innerHTML=`<thead><tr><th>Número</th><th>Cliente</th><th>Título</th><th>Etapa actual</th><th>Responsable</th><th class="right">Total</th><th>Estado</th><th class="noprint">Acciones</th></tr></thead><tbody>${R.map(c=>{const e=EST[c.estado];return `<tr class="${c.activo?'':'inac'}">
   <td><b>${esc(c.numero)}</b>${c.escenario==='emergencia'?'<br><span class="tag" style="background:#fbd9d4;color:#a3271b">EMERGENCIA</span>':''}</td><td>${esc(c.cliente)}</td><td>${esc(c.titulo)}${c.ticket_jira?`<br><small>${esc(c.ticket_jira)}</small>`:''}</td>
