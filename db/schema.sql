@@ -138,6 +138,6 @@ CREATE TABLE IF NOT EXISTS empresa (
 );
 INSERT INTO empresa (id, nombre) VALUES (1, 'Business Processing Systems & Technology (BPSTEC)') ON CONFLICT (id) DO NOTHING;
 -- Datos iniciales de BPSTEC (solo rellena lo vacío; luego se editan en la pantalla)
-UPDATE empresa SET nombre = 'Business Processing Systems & Technology (BPSTEC)' WHERE id = 1 AND nombre = 'Business Processing Systems & Technology (BPSTEC)';
+ALTER TABLE empresa ALTER COLUMN telefono TYPE VARCHAR(60), ALTER COLUMN contacto_telefono TYPE VARCHAR(60);
 UPDATE empresa SET direccion = 'Plaza Aspen, La Vega, Rep. Dom.' WHERE id = 1 AND direccion IS NULL;
 UPDATE empresa SET telefono = '(809) 735-6708 · (829) 745-4777' WHERE id = 1 AND telefono IS NULL;
