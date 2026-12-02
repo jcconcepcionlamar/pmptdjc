@@ -1,0 +1,127 @@
+SET client_encoding = 'UTF8';
+-- VIMA FOODS · Command Center IT · Esquema PostgreSQL
+-- IT VIMA – Gerencia de Proyectos
+
+CREATE TABLE IF NOT EXISTS jira_issues (
+  clave           VARCHAR(40)  PRIMARY KEY,           -- p. ej. VIMAITSER-3200
+  resumen         TEXT         NOT NULL,
+  estado          VARCHAR(80)  NOT NULL,              -- nombre del estado en Jira
+  categoria       VARCHAR(40)  NOT NULL,              -- Por hacer / En curso / Listo
+  prioridad       VARCHAR(20)  NOT NULL,
+  asignado        VARCHAR(120) NOT NULL DEFAULT 'Sin asignar',
+  tipo            VARCHAR(80)  NOT NULL,
+  creada          DATE         NOT NULL,
+  actualizada     DATE         NOT NULL,
+  proyecto_clave  VARCHAR(40)  NOT NULL,
+  proyecto        VARCHAR(160) NOT NULL,
+  abierto         BOOLEAN      NOT NULL DEFAULT TRUE, -- FALSE cuando deja de aparecer como no cerrado en Jira
+  sincronizado    TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS ix_issues_abierto   ON jira_issues (abierto);
+CREATE INDEX IF NOT EXISTS ix_issues_proyecto  ON jira_issues (proyecto_clave);
+CREATE INDEX IF NOT EXISTS ix_issues_asignado  ON jira_issues (asignado);
+
+CREATE TABLE IF NOT EXISTS sync_log (
+  id         SERIAL PRIMARY KEY,
+  origen     VARCHAR(20) NOT NULL,                    -- seed | jira
+  tickets    INTEGER     NOT NULL,
+  ejecutado  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Vista de apoyo para Power BI u otros informes
+CREATE OR REPLACE VIEW v_carga_responsable AS
+SELECT asignado,
+       COUNT(*)                                          AS abiertos,
+       COUNT(*) FILTER (WHERE prioridad = 'Highest')     AS highest,
+       COUNT(*) FILTER (WHERE prioridad = 'High')        AS high,
+       COUNT(*) FILTER (WHERE CURRENT_DATE - creada > 90) AS mas_90_dias
+FROM jira_issues
+WHERE abierto
+GROUP BY asignado
+ORDER BY abiertos DESC;
+
+-- Portafolio de transformación digital: épicas de proyectos y su avance
+CREATE TABLE IF NOT EXISTS jira_epics (
+  clave        VARCHAR(40)  PRIMARY KEY,
+  resumen      TEXT         NOT NULL,
+  estado       VARCHAR(80)  NOT NULL,
+  asignado     VARCHAR(120) NOT NULL DEFAULT 'Sin asignar',
+  hechas       INTEGER      NOT NULL DEFAULT 0,   -- tareas hijas finalizadas
+  total        INTEGER      NOT NULL DEFAULT 0,   -- tareas hijas totales
+  bloqueadas   INTEGER      NOT NULL DEFAULT 0,
+  vence        DATE,
+  creada       DATE,
+  abierta      BOOLEAN      NOT NULL DEFAULT TRUE,
+  sincronizado TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+-- ═════════ Acceso por correo y BPM de cotizaciones (BPSTEC) ═════════
+CREATE TABLE IF NOT EXISTS usuarios (
+  email     VARCHAR(160) PRIMARY KEY,                 -- siempre en minúsculas
+  nombre    VARCHAR(120) NOT NULL,
+  rol       VARCHAR(20)  NOT NULL DEFAULT 'consulta', -- admin | gerencia | direccion | facturacion | lider | consulta
+  activo    BOOLEAN      NOT NULL DEFAULT TRUE,
+  creado    TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS login_codigos (
+  email VARCHAR(160) PRIMARY KEY, codigo_hash CHAR(64) NOT NULL, expira TIMESTAMPTZ NOT NULL, intentos INT NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS sesiones (
+  token_hash CHAR(64) PRIMARY KEY, email VARCHAR(160) NOT NULL REFERENCES usuarios(email), expira TIMESTAMPTZ NOT NULL
+);
+CREATE TABLE IF NOT EXISTS etapas (
+  codigo             VARCHAR(30) PRIMARY KEY,
+  nombre             VARCHAR(80) NOT NULL,
+  orden              INT NOT NULL,
+  responsable_nombre VARCHAR(120),
+  responsable_email  VARCHAR(160),   -- vacío en etapas del cliente: se usa el correo del cliente
+  externa            BOOLEAN NOT NULL DEFAULT FALSE,
+  activa             BOOLEAN NOT NULL DEFAULT TRUE
+);
+INSERT INTO etapas (codigo, nombre, orden, responsable_nombre, externa) VALUES
+ ('elaboracion','Elaboración de la cotización',1,'Gerencia de Proyectos (Juan Carlos)',FALSE),
+ ('aprobacion_bpstec','Aprobación BPSTEC',2,'Dirección General BPSTEC (Wagner/Yusepiz)',FALSE),
+ ('aprobacion_cliente','Aprobación del cliente',3,'Cliente',TRUE),
+ ('prefactura','Prefactura firmada',4,'Facturación (Kelvin Morel)',FALSE),
+ ('ejecucion','Ejecución del trabajo',5,'Líder responsable (Laura / Yudermi)',FALSE),
+ ('recibido_conforme','Recibido conforme del cliente',6,'Cliente',TRUE),
+ ('facturacion','Facturación e-CF',7,'Facturación (Kelvin Morel)',FALSE),
+ ('cobro','Seguimiento, cobro y recibo',8,'Facturación (Kelvin Morel)',FALSE)
+ON CONFLICT (codigo) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS cotizaciones (
+  id                  SERIAL PRIMARY KEY,
+  numero              VARCHAR(20) UNIQUE NOT NULL,          -- COT-2026-0001
+  cliente             VARCHAR(160) NOT NULL,
+  cliente_email       VARCHAR(160) NOT NULL,
+  ticket_jira         VARCHAR(40),
+  titulo              VARCHAR(200) NOT NULL,
+  descripcion         TEXT,
+  escenario           VARCHAR(20) NOT NULL DEFAULT 'mejora', -- mejora | emergencia
+  requiere_prefactura BOOLEAN NOT NULL DEFAULT TRUE,
+  items               JSONB NOT NULL DEFAULT '[]',          -- [{descripcion, horas, tarifa}]
+  moneda              VARCHAR(3) NOT NULL DEFAULT 'DOP',
+  itbis_pct           NUMERIC(5,2) NOT NULL DEFAULT 18,
+  subtotal            NUMERIC(14,2) NOT NULL DEFAULT 0,
+  itbis               NUMERIC(14,2) NOT NULL DEFAULT 0,
+  total               NUMERIC(14,2) NOT NULL DEFAULT 0,
+  etapa               VARCHAR(30) NOT NULL DEFAULT 'elaboracion' REFERENCES etapas(codigo),
+  estado              VARCHAR(20) NOT NULL DEFAULT 'en_proceso', -- en_proceso | rechazada | cerrada
+  activo              BOOLEAN NOT NULL DEFAULT TRUE,             -- FALSE = inactivada (no se borra)
+  creado_por          VARCHAR(160) NOT NULL,
+  creado              TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actualizado         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS cotizacion_eventos (
+  id SERIAL PRIMARY KEY, cotizacion_id INT NOT NULL REFERENCES cotizaciones(id), etapa VARCHAR(30) NOT NULL,
+  accion VARCHAR(20) NOT NULL, comentario TEXT, usuario VARCHAR(160) NOT NULL, fecha TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS cliente_tokens (
+  token_hash CHAR(64) PRIMARY KEY, cotizacion_id INT NOT NULL REFERENCES cotizaciones(id), etapa VARCHAR(30) NOT NULL,
+  expira TIMESTAMPTZ NOT NULL, usado BOOLEAN NOT NULL DEFAULT FALSE
+);
+-- Teléfonos para avisos por WhatsApp (formato internacional, p. ej. 18095551234)
+ALTER TABLE usuarios     ADD COLUMN IF NOT EXISTS telefono VARCHAR(20);
+ALTER TABLE etapas       ADD COLUMN IF NOT EXISTS responsable_telefono VARCHAR(20);
+ALTER TABLE cotizaciones ADD COLUMN IF NOT EXISTS cliente_telefono VARCHAR(20);

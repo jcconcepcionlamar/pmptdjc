@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BPSTEC · Acceso</title><link rel="stylesheet" href="bpstec.css">
+<style>.box{max-width:420px;margin:60px auto}.box .card{padding:26px}.box p{color:var(--muted);line-height:1.5}#paso2{display:none}</style></head><body>
+<div class="top"><span class="lg"><img src="logo-bpstec.png" alt="BPSTEC"></span><div><h1>Command Center BPSTEC</h1><small>Proyectos · Soporte · Cotizaciones</small></div></div><div class="band"></div>
+<div class="box"><div class="card">
+ <h2>Entrar con su correo</h2>
+ <form id="paso1"><p>Le enviaremos un código de 6 dígitos a su correo autorizado.</p>
+  <label for="em">Correo</label><input id="em" type="email" autocomplete="email" required>
+  <p><button class="btn" style="width:100%">Enviar código</button></p></form>
+ <form id="paso2"><p id="info"></p>
+  <label for="cod">Código</label><input id="cod" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required>
+  <p><button class="btn" style="width:100%">Entrar</button></p><button type="button" class="btn sec" id="otro" style="width:100%">Usar otro correo</button></form>
+ <div class="msg" id="msg" role="status"></div>
+</div></div>
+<footer>BPSTEC · Gerencia de Proyectos · Uso interno</footer>
+<script>
+const $=id=>document.getElementById(id), msg=(t,ok)=>{$('msg').textContent=t;$('msg').className='msg '+(ok?'ok':'err')};
+const post=async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j};
+$('paso1').onsubmit=async e=>{e.preventDefault();try{const j=await post('api/auth/solicitar',{email:$('em').value});$('info').textContent=j.message;$('paso1').style.display='none';$('paso2').style.display='block';$('cod').focus();msg('')}catch(x){msg(x.message)}};
+$('paso2').onsubmit=async e=>{e.preventDefault();try{await post('api/auth/verificar',{email:$('em').value,codigo:$('cod').value});const r=new URLSearchParams(location.search).get('r');location.href=r&&r.startsWith('/')&&!r.startsWith('//')?r:'/'}catch(x){msg(x.message)}};
+$('otro').onclick=()=>{$('paso2').style.display='none';$('paso1').style.display='block';msg('')};
+</script></body></html>

@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BPSTEC · Command Center de Proyectos, Soporte y Cotizaciones</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@400;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sala de control nocturna de BPSTEC: cifras grandes, señales claras, cero relleno.
+   IDEA: el informe timbrado de BPSTEC llevado a una consola de mando en vivo.
+   PICTURE: KPIs con brillo, donuts de estado y prioridad, carga del equipo y ruta crítica en fases.
+   COLOUR and TYPE: noche verde BPSTEC (#04140e) con el verde corporativo 0E6244 y su versión luminosa menta; ámbar y rojo solo para riesgo. Bebas Neue, Outfit, JetBrains Mono.
+   LAYOUT: timbre con logo, banda de hallazgo, pestañas por proyecto, rejillas de paneles, tabla filtrable y pie confidencial. */
+:root{color-scheme:dark;
+ --bg:#04140e;--surface:#0a2219;--surface2:#0f2e22;--border:#18432f;--border2:#23694a;
+ --vima:#166c5e;--mint:#7fd3b0;--mint-dim:rgba(127,211,176,.12);--lime:#a3e635;--teal:#2dd4bf;--sky:#38bdf8;--violet:#a78bfa;
+ --gold:#ed914e;--gold-dim:rgba(255,209,102,.12);--orange:#ff9f43;--orange-dim:rgba(255,159,67,.12);--red:#ff4d6d;--red-dim:rgba(255,77,109,.12);
+ --text:#e8f6ef;--muted:#8fb3a3;--dim:#5f8a77;--r:10px}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:14px/1.5 'Outfit',Arial,sans-serif;min-height:100vh;overflow-x:clip}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+ background:radial-gradient(ellipse 80% 60% at 15% 0%,rgba(14,98,68,.35) 0%,transparent 60%),radial-gradient(ellipse 60% 50% at 90% 85%,rgba(127,211,176,.07) 0%,transparent 60%)}
+.wrap{position:relative;z-index:1;max-width:1440px;margin:0 auto;padding:0 max(2vw,16px) 40px}
+.mono{font-family:'JetBrains Mono',monospace}
+/* timbre */
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 0 16px;border-bottom:2px solid var(--vima);margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:16px}
+.badge-logo{height:56px;min-width:56px;padding:6px 10px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 24px rgba(127,211,176,.35)}
+.badge-logo img{height:44px;width:auto;display:none}
+.badge-logo .wm{font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;font-size:24px;color:var(--vima);letter-spacing:1px;line-height:1}
+.brand h1{font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;font-size:28px;letter-spacing:2px;color:var(--mint);line-height:1}
+.brand p{font-size:11px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-top:4px}
+.hr{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-end}
+.gen{text-align:right;font-size:11px;color:var(--muted)}.gen b{display:block;color:var(--mint);font-size:12px;font-weight:600}
+.live{display:flex;align-items:center;gap:6px;background:var(--mint-dim);border:1px solid var(--mint);border-radius:20px;padding:4px 12px;font:11px 'JetBrains Mono',monospace;color:var(--mint);letter-spacing:1px}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--mint);animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.live.snap{background:var(--gold-dim);border-color:var(--gold);color:var(--gold)}.live.snap i{background:var(--gold);animation:none}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end;margin-bottom:22px}
+.hero h2{font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;font-size:clamp(30px,4vw,50px);letter-spacing:1.5px;line-height:1.02;text-wrap:balance}
+.hero h2 em{font-style:normal;color:var(--mint)}.hero h2 .w{color:var(--orange)}
+.hero p{color:var(--muted);margin-top:8px;max-width:90ch;font-size:15px}
+.syncbox{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.src{font:11px 'JetBrains Mono',monospace;color:var(--dim);text-align:right;max-width:340px}
+.btn{background:linear-gradient(135deg,var(--mint),#12a676);color:#032016;border:0;border-radius:8px;padding:10px 16px;font:600 13px 'Outfit';cursor:pointer;min-height:44px;box-shadow:0 0 18px rgba(127,211,176,.3)}
+.btn:disabled{opacity:.6}
+/* tabs */
+.tabs{display:flex;gap:4px;margin-bottom:26px;border-bottom:1px solid var(--border);overflow-x:auto}
+.tab{flex:none;display:flex;align-items:center;gap:8px;padding:10px 18px;border:0;background:transparent;color:var(--muted);cursor:pointer;font:500 13px 'Outfit';white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px;min-height:44px;transition:color .2s}
+.tab:hover{color:var(--text)}.tab[aria-selected=true]{color:var(--text);border-bottom-color:var(--mint)}
+.tab .dot{width:8px;height:8px;border-radius:50%}
+.tab .c{background:var(--surface2);color:var(--muted);font:11px 'JetBrains Mono';padding:1px 7px;border-radius:10px}
+.tab[aria-selected=true] .c{background:var(--mint-dim);color:var(--mint)}
+.panel{animation:fadeUp .35s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* KPIs */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:22px}
+.kpi{--k:var(--mint);background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:18px 18px 14px;position:relative;overflow:hidden;transition:transform .2s,border-color .2s}
+.kpi:hover{transform:translateY(-3px);border-color:var(--border2)}
+.kpi::before{content:'';position:absolute;inset:0 0 auto 0;height:3px;background:var(--k);box-shadow:0 0 14px var(--k)}
+.kpi::after{content:'';position:absolute;right:-40px;top:-40px;width:120px;height:120px;border-radius:50%;background:var(--k);opacity:.07}
+.kpi .l{font-size:11px;text-transform:uppercase;letter-spacing:1.4px;color:var(--muted)}
+.kpi .v{font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;font-size:46px;line-height:1;color:var(--k);margin:8px 0 4px;text-shadow:0 0 22px color-mix(in srgb,var(--k) 45%,transparent)}
+.kpi .s{font:11px 'JetBrains Mono',monospace;color:var(--dim)}
+.kpi .m{height:4px;background:var(--surface2);border-radius:2px;margin-top:10px;overflow:hidden}.kpi .m i{display:block;height:100%;background:var(--k);border-radius:2px}
+/* sections */
+.st{font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;font-size:22px;letter-spacing:2px;margin:30px 0 14px;display:flex;align-items:center;gap:10px}
+.st::before{content:'';width:4px;height:22px;background:var(--mint);border-radius:2px;box-shadow:0 0 10px var(--mint)}
+.grid{display:grid;gap:16px}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px}
+.card h3{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:14px;font-weight:600}
+.cw{position:relative;height:230px}
+.note{font-size:12px;color:var(--dim);margin-top:10px}.note b{color:var(--orange)}
+.row{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:12.5px;margin:7px 0}
+.row .n{text-align:right;font:600 12px 'JetBrains Mono';color:var(--text)}
+.lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.bar{height:14px;background:var(--surface2);border-radius:4px;overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-bottom:8px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+/* phases */
+.assume{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:14px;font-size:12px;color:var(--muted)}
+.assume label{display:grid;gap:4px;font-size:11px;text-transform:uppercase;letter-spacing:1px}
+input,select{font:16px 'Outfit',sans-serif;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 12px;min-height:44px;outline:none}
+input[type=number]{width:6.5em}input:focus,select:focus{border-color:var(--mint)}
+:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:16px}
+.ph{background:var(--surface);border:1px solid var(--border);border-top:3px solid var(--c);border-radius:var(--r);padding:16px;text-align:center;transition:transform .2s}
+.ph:hover{transform:translateY(-3px)}
+.ph .n{font:10px 'JetBrains Mono';color:var(--dim);letter-spacing:2px;text-transform:uppercase}
+.ph .t{font-weight:600;font-size:14px;margin:4px 0}
+.ph .d{font:11px 'JetBrains Mono';color:var(--muted)}
+.ph .k{font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;font-size:42px;color:var(--c);line-height:1.1;text-shadow:0 0 18px color-mix(in srgb,var(--c) 40%,transparent)}
+.ph .i{font-size:11.5px;color:var(--dim);line-height:1.7}.ph .i b{color:var(--text)}
+/* tables */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;text-transform:uppercase;letter-spacing:1.4px;color:var(--dim);padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;font-weight:600}
+#tIss th{cursor:pointer;user-select:none}#tIss th:hover{color:var(--muted)}
+td{padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.04);font-size:12.5px;vertical-align:middle}
+tbody tr:hover td{background:rgba(127,211,176,.03)}
+td.num{text-align:right;font-family:'JetBrains Mono';font-size:12px;white-space:nowrap}
+.gb{height:22px;background:var(--surface2);border-radius:4px;overflow:hidden;position:relative}
+.gb i{position:absolute;inset:0 auto 0 0;display:flex;align-items:center;padding-left:8px;font:600 10px 'JetBrains Mono';color:#03170f;white-space:nowrap;border-radius:4px}
+.ptag{font:600 10px 'JetBrains Mono';padding:2px 8px;border-radius:4px;white-space:nowrap}
+.b{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10.5px;font-weight:600;white-space:nowrap;border:1px solid}
+.b.r{background:var(--red-dim);color:var(--red);border-color:rgba(255,77,109,.3)}
+.b.o{background:var(--orange-dim);color:var(--orange);border-color:rgba(255,159,67,.3)}
+.b.g{background:var(--gold-dim);color:var(--gold);border-color:rgba(255,209,102,.3)}
+.b.m{background:var(--mint-dim);color:var(--mint);border-color:rgba(127,211,176,.3)}
+.b.v{background:rgba(167,139,250,.12);color:var(--violet);border-color:rgba(167,139,250,.3)}
+.b.s{background:rgba(120,150,140,.12);color:#9dbbb0;border-color:rgba(120,150,140,.25)}
+.key{font:11px 'JetBrains Mono';color:var(--mint);text-decoration:none;white-space:nowrap}.key:hover{text-decoration:underline}
+.sum{max-width:380px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr{font-size:11px;font-weight:700;white-space:nowrap}.pr.r{color:var(--red)}.pr.o{color:var(--orange)}.pr.n{color:var(--dim);font-weight:400}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.filters input[type=search]{flex:1 1 240px}
+.more{margin-top:12px}
+/* recs */
+.recs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.rec{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--c);border-radius:var(--r);padding:18px}
+.rec h4{font-size:13px;font-weight:600;color:var(--c);margin-bottom:8px;letter-spacing:.5px}
+.rec ul{padding-left:16px;color:var(--muted);font-size:12.5px;line-height:1.8}
+footer{position:relative;z-index:1;border-top:2px solid var(--vima);background:rgba(10,34,25,.7)}
+footer .wrap{padding-block:14px;display:grid;gap:6px;font-size:11px;color:var(--dim)}
+footer .conf{color:var(--mint);font-weight:600;text-align:center;font-size:12px}
+footer .meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-family:'JetBrains Mono'}
+
+/* capa tecnológica */
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;
+ background-image:linear-gradient(rgba(127,211,176,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(127,211,176,.05) 1px,transparent 1px);background-size:44px 44px;
+ mask-image:radial-gradient(ellipse 90% 70% at 50% 0%,#000 30%,transparent 80%)}
+.hero{position:relative;padding:26px 24px;border:1px solid var(--border);border-radius:16px;overflow:hidden;
+ background:linear-gradient(135deg,rgba(14,98,68,.35),rgba(10,34,25,.6));grid-template-columns:minmax(0,1fr) auto auto}
+.hero>*{position:relative;z-index:1}
+#net{position:absolute;inset:0;width:100%;height:100%;z-index:0;opacity:.9}
+.hero::after{content:'';position:absolute;inset:0;z-index:0;background:linear-gradient(90deg,rgba(4,20,14,.85) 0%,rgba(4,20,14,.35) 60%,rgba(4,20,14,.6) 100%)}
+.scan{position:absolute;left:0;right:0;height:80px;top:-80px;z-index:0;background:linear-gradient(180deg,transparent,rgba(127,211,176,.08),transparent);animation:scan 6s linear infinite}
+@keyframes scan{to{top:100%}}
+.tagai{display:inline-flex;align-items:center;gap:8px;font:11px 'JetBrains Mono';letter-spacing:2px;color:var(--mint);border:1px solid rgba(127,211,176,.35);background:rgba(127,211,176,.08);padding:4px 10px;border-radius:20px;margin-bottom:12px}
+.tagai i{width:6px;height:6px;background:var(--mint);border-radius:50%;box-shadow:0 0 8px var(--mint);animation:pulse 1.4s infinite}
+.gauge{width:190px;text-align:center}
+.gauge svg{width:190px;height:120px;overflow:visible}
+.gauge .gl{font:10px 'JetBrains Mono';letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-top:-6px}
+.gauge .gs{font:11px 'Outfit';color:var(--dim)}
+.card,.kpi,.ph,.rec{backdrop-filter:blur(6px);background:linear-gradient(160deg,rgba(15,46,34,.85),rgba(10,34,25,.85))}
+.card{position:relative;transition:border-color .25s,box-shadow .25s}
+.card:hover{border-color:var(--border2);box-shadow:0 0 0 1px rgba(127,211,176,.12),0 10px 40px -12px rgba(127,211,176,.25)}
+.card h3::before{content:'// ';color:var(--mint);font-family:'JetBrains Mono'}
+.ai{border:1px solid rgba(127,211,176,.35);border-radius:16px;padding:20px;margin-bottom:22px;position:relative;overflow:hidden;
+ background:linear-gradient(135deg,rgba(127,211,176,.08),rgba(56,189,248,.05) 50%,rgba(167,139,250,.06))}
+.ai::before{content:'';position:absolute;inset:-1px;border-radius:16px;padding:1px;background:linear-gradient(90deg,var(--mint),var(--sky),var(--violet),var(--mint));background-size:300% 100%;animation:flow 8s linear infinite;
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+@keyframes flow{to{background-position:300% 0}}
+.ai h3{font:600 12px 'JetBrains Mono';letter-spacing:2px;color:var(--mint);margin-bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ai h3 small{color:var(--dim);font-weight:400;letter-spacing:0;font-family:'Outfit';font-size:12px}
+.ins{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:10px}
+.in{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;background:rgba(4,20,14,.55);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:13px;color:var(--muted);line-height:1.5;opacity:0;transform:translateY(6px);animation:fadeUp .4s ease forwards}
+.in b{color:var(--text)}.in .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font:700 13px 'JetBrains Mono';color:#03170f;background:var(--c);box-shadow:0 0 14px var(--c)}
+@media(max-width:900px){.hero{grid-template-columns:1fr}.gauge{margin:0 auto}}
+
+.logo{flex:none;position:relative}.logo img{height:72px;width:auto;display:block;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 14px rgba(127,211,176,.45))}
+.logo::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:1px solid rgba(127,211,176,.25);animation:pulse 3s infinite;pointer-events:none}
+.badge-logo .wm{display:flex;flex-direction:column;align-items:center}.badge-logo .wm small{font:600 8px 'Outfit';letter-spacing:3px;color:var(--vima)}
+.pm{display:flex;align-items:center;gap:10px;background:rgba(10,34,25,.8);border:1px solid var(--border2);border-radius:40px;padding:5px 14px 5px 5px;font-size:11px;color:var(--muted);line-height:1.3}
+.pm b{display:block;color:var(--text);font-size:12.5px}
+.pm .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:600 13px 'JetBrains Mono';color:#03170f;background:linear-gradient(135deg,var(--mint),var(--sky));box-shadow:0 0 14px rgba(127,211,176,.5)}
+.lead{color:var(--muted);margin:-6px 0 14px;font-size:13.5px}.lead b{color:var(--text)}
+.pillars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.pil{--c:var(--mint);position:relative;overflow:hidden;border:1px solid var(--border);border-radius:14px;padding:16px;background:linear-gradient(160deg,rgba(15,46,34,.9),rgba(10,34,25,.9));transition:transform .2s,border-color .2s}
+.pil:hover{transform:translateY(-3px);border-color:var(--c)}
+.pil::before{content:'';position:absolute;inset:0 0 auto 0;height:3px;background:var(--c);box-shadow:0 0 16px var(--c)}
+.pil .top{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.pil .nm{font-weight:600;font-size:14px;line-height:1.25}.pil .ic{font:700 11px 'JetBrains Mono';color:var(--c);letter-spacing:1.5px;margin-bottom:4px}
+.pil svg{width:74px;height:74px;flex:none}
+.pil .st2{display:flex;gap:14px;margin-top:10px;font:11px 'JetBrains Mono';color:var(--dim);flex-wrap:wrap}.pil .st2 b{color:var(--text);font-size:14px;display:block;font-family:'Bebas Neue',Impact,sans-serif;letter-spacing:1px}
+.pil .x{margin-top:8px;font-size:11.5px;color:var(--muted)}
+.g2x{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+@media(max-width:1000px){.g2x{grid-template-columns:1fr}}
+.pb{height:8px;background:var(--surface2);border-radius:4px;overflow:hidden;min-width:70px}.pb i{display:block;height:100%;border-radius:4px}
+.win{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12.5px}
+.win .ck{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:var(--mint-dim);color:var(--mint);font-size:12px;border:1px solid rgba(127,211,176,.35)}
+.win small{font:10.5px 'JetBrains Mono';color:var(--dim);white-space:nowrap}
+.dec{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:8px 0;font-size:12.5px;color:var(--muted);border-bottom:1px solid rgba(255,255,255,.04)}.dec b{color:var(--text)}
+.dec i{font-style:normal;font:700 11px 'JetBrains Mono';color:var(--c);border:1px solid var(--c);border-radius:6px;padding:1px 6px;height:fit-content}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}.ch h3{margin:0}
+.vt{min-height:34px;padding:4px 30px 4px 10px;font-size:12px;border-radius:8px;background:var(--surface2);cursor:pointer;appearance:none;
+ background-image:linear-gradient(45deg,transparent 50%,var(--mint) 50%),linear-gradient(135deg,var(--mint) 50%,transparent 50%);background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+.sbar{display:flex;gap:12px;align-items:center;margin:0 0 16px;flex-wrap:wrap}
+.sbar input{flex:1 1 320px;padding-left:38px;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%232ee8a5' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E") no-repeat 13px 50%}
+.sc{font:11px 'JetBrains Mono';color:var(--mint)}
+.kpi .mp{font:10.5px 'JetBrains Mono';color:var(--k);margin-top:4px;text-align:right}
+.ph .pp{font:11px 'JetBrains Mono';color:var(--c);margin-top:-2px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:-8px 0 22px}
+.tbtn{background:var(--surface);color:var(--text);border:1px solid var(--border2);border-radius:8px;padding:9px 14px;font:500 13px 'Outfit';cursor:pointer;min-height:40px;transition:border-color .2s,box-shadow .2s}
+.tbtn:hover{border-color:var(--mint);box-shadow:0 0 14px rgba(127,211,176,.25)}.tbtn:disabled{opacity:.5;cursor:wait}
+.mini{background:var(--mint-dim);color:var(--mint);border:1px solid rgba(127,211,176,.35);border-radius:6px;padding:4px 10px;font:600 11px 'Outfit';cursor:pointer;letter-spacing:.5px;min-height:30px}
+.st .mini{margin-left:auto;font-family:'Outfit'}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(2,10,7,.75);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px}
+.modal[hidden]{display:none}
+.mbox{width:min(720px,100%);max-height:92vh;display:flex;flex-direction:column;background:linear-gradient(160deg,#0f2e22,#0a2219);border:1px solid var(--border2);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 40px rgba(127,211,176,.12)}
+.mhead{display:flex;justify-content:space-between;align-items:center;padding:18px 22px;border-bottom:1px solid var(--border)}
+.mhead h2{font-family:'Bebas Neue',Impact,sans-serif;letter-spacing:2px;font-size:24px;color:var(--mint)}
+.x{background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer;min-width:40px;min-height:40px}
+.mtabs{display:flex;gap:4px;padding:0 16px;border-bottom:1px solid var(--border);overflow-x:auto}
+.mtabs button{flex:none;background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:12px 12px;font:500 13px 'Outfit';cursor:pointer}
+.mtabs button[aria-selected=true]{color:var(--text);border-bottom-color:var(--mint)}
+.mbody{padding:18px 22px;overflow:auto;display:grid;gap:12px}
+.mbody section{display:grid;gap:12px}.mbody section[hidden]{display:none}
+.fl{display:grid;gap:5px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)}
+.fl input,.fl select{text-transform:none;letter-spacing:0}
+.f2{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+.frow{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.lprev{width:130px;height:96px;border:1px dashed var(--border2);border-radius:10px;display:grid;place-items:center;background:rgba(4,20,14,.6)}.lprev img{max-width:110px;max-height:80px}
+.only{display:none;font-size:12px;color:var(--gold)}.nosrv .only{display:block}.nosrv section:not([data-p=emp]) input,.nosrv section:not([data-p=emp]) select,.nosrv section:not([data-p=emp]) button{opacity:.4;pointer-events:none}
+.mfoot{display:flex;gap:10px;justify-content:flex-end;align-items:center;padding:14px 22px;border-top:1px solid var(--border);flex-wrap:wrap}.mfoot .sc{margin-right:auto}
+[data-pick]{cursor:pointer;position:relative}
+.go{position:absolute;top:8px;right:10px;font:600 10px 'JetBrains Mono';color:var(--mint);opacity:0;transition:opacity .2s;z-index:2;background:rgba(4,20,14,.8);padding:2px 6px;border-radius:4px;border:1px solid rgba(127,211,176,.35)}
+[data-pick]:hover .go,[data-pick]:focus-visible .go{opacity:1}
+.pil .go{top:auto;bottom:8px}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+@media(max-width:700px){.hero{grid-template-columns:1fr}.syncbox{align-items:flex-start}.src{text-align:left}.gen{text-align:left}.hr{justify-content:flex-start}
+ .row{grid-template-columns:minmax(0,7.5em) minmax(0,1fr) 2.6em}
+ .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--border)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--dim)}.stack td:empty{display:none}.sum{white-space:normal}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=(c.closest('table').rows[0].cells[i]?.textContent||'').replace(/ [↑↓↕]$/,'')}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div class="brand">
+  <div class="logo"><img class="brandLogo" alt="Logo de la empresa" src="logo-bpstec.png"></div>
+  <div><h1>Tablero del Gerente de Transformación Digital y Proyectos</h1><p>Portafolio de transformación · proyectos IT · operación · <span class="bEmp">BPSTEC</span></p></div>
+ </div>
+ <div class="hr">
+  <div class="pm"><span class="av" id="bIni">JC</span><span><b id="bGer">Juan C. Concepción</b><span id="bCar">Gerente de Transformación Digital y Proyectos</span></span></div>
+  <span class="live" id="live"><i></i><span id="liveTxt">LIVE</span></span>
+  <div class="gen"><b>Generado por BPSTEC – Gerencia de Proyectos (Juan Carlos)</b><span class="mono" id="genDate"></span></div>
+ </div>
+</header>
+
+<section class="hero">
+ <canvas id="net" aria-hidden="true"></canvas><div class="scan"></div>
+ <div><div class="tagai"><i></i><span id="tagTxt">GERENCIA DE PROYECTOS · TRANSFORMACIÓN DIGITAL</span></div><h2 id="headline">Cargando datos de Jira…</h2><p id="sub"></p></div>
+ <div class="gauge" id="gauge"></div>
+ <div class="syncbox"><a class="btn" href="cotizaciones.html" style="text-decoration:none">💲 Cotizaciones</a> <button class="btn" id="syncBtn" hidden>⟳ Sincronizar con Jira</button> <button class="btn" id="logoutBtn" onclick="fetch('api/auth/salir',{method:'POST'}).then(()=>location.href='/login.html')">Salir</button><div class="src" id="srcTxt"></div></div>
+</section>
+
+<div class="tools">
+ <button class="tbtn" id="btnCfg">⚙ Configuración</button>
+ <button class="tbtn" id="btnPdf">⬇ PDF de gráficas</button>
+ <button class="tbtn" id="btnXls">⬇ Excel de datos</button>
+ <button class="tbtn" id="btnMail" hidden>✉ Enviar informe por correo</button>
+ <span class="sc" id="toolMsg"></span>
+</div>
+<div class="st">Portafolio de transformación digital</div>
+<p class="lead">Iniciativas (épicas) del proyecto Jira <b>Proyectos e Implementaciones</b> agrupadas por línea de negocio. Avance = tareas finalizadas sobre tareas de la épica.</p>
+<div class="sbar"><input type="search" id="pq" placeholder="Buscar iniciativa, responsable o pilar…" aria-label="Buscar en el portafolio"><span class="sc" id="pqc"></span></div>
+<div class="pillars" id="pillars"></div>
+<div class="grid g2x" style="margin-top:16px">
+ <div class="card"><div class="ch"><h3>Hoja de ruta de iniciativas activas</h3><button class="mini" data-x="road">⬇ Excel</button></div><div class="tw"><table class="stack" id="tRoad"></table></div></div>
+ <div class="card"><h3>Entregado en los últimos 12 meses</h3><div id="wins"></div><h3 style="margin-top:18px">Decisiones que necesita el portafolio</h3><div id="pmDec"></div></div>
+</div>
+
+<div class="st" style="margin-top:38px">Operación IT · mesa de ayuda y proyectos</div>
+<p class="lead" id="opsHead"></p>
+<nav class="tabs" id="tabs" role="tablist"></nav>
+<div class="sbar"><input type="search" id="oq" placeholder="Filtrar toda la operación: clave, texto, responsable, estado o prioridad…" aria-label="Filtrar la operación"><span class="sc" id="oqc"></span></div>
+
+<div class="panel" id="panel">
+ <div class="kpis" id="kpis"></div>
+ <div class="ai"><h3>◆ INSIGHTS AUTOMÁTICOS <small>Hallazgos calculados al momento a partir de los tickets de Jira</small></h3><div class="ins" id="ins"></div></div>
+
+ <div class="grid g3">
+  <div class="card"><div class="ch"><h3>Estado de los tickets</h3><select class="vt" data-c="chEstado" data-k="single" aria-label="Tipo de gráfico"></select></div><div class="cw" style="height:260px"><canvas id="chEstado"></canvas></div></div>
+  <div class="card"><div class="ch"><h3>Prioridad</h3><select class="vt" data-c="chPrio" data-k="single" aria-label="Tipo de gráfico"></select></div><div class="cw" style="height:260px"><canvas id="chPrio"></canvas></div></div>
+  <div class="card"><div class="ch"><h3>Distribución por proyecto y prioridad</h3><select class="vt" data-c="chProj" data-k="multi" aria-label="Tipo de gráfico"></select></div><div class="cw" style="height:260px"><canvas id="chProj"></canvas></div></div>
+ </div>
+ <div class="grid g2" style="margin-top:16px">
+  <div class="card"><div class="ch"><h3>Carga por responsable</h3><select class="vt" data-c="chLoad" data-k="multi" aria-label="Tipo de gráfico"></select></div><div class="cw" id="wLoad"><canvas id="chLoad"></canvas></div><p class="note" id="loadNote"></p></div>
+  <div class="card"><div class="ch"><h3>Entrada mensual de tickets aún abiertos</h3><select class="vt" data-c="chTrend" data-k="trend" aria-label="Tipo de gráfico"></select></div><div class="cw" style="height:250px"><canvas id="chTrend"></canvas></div>
+   <div class="ch" style="margin-top:18px"><h3>Antigüedad</h3><select class="vt" data-c="chAge" data-k="single" aria-label="Tipo de gráfico"></select></div><div class="cw" style="height:220px"><canvas id="chAge"></canvas></div></div>
+ </div>
+
+ <div class="st">Ruta crítica — plan de cierre</div>
+ <div class="assume">
+  <label>Horas / ticket<input type="number" id="hT" min="1" value="8"></label>
+  <label>Horas / épica<input type="number" id="hE" min="1" value="40"></label>
+  <label>Personas<input type="number" id="ppl" min="1" value="8"></label>
+  <label>Dedicación %<input type="number" id="ded" min="10" max="100" value="60"></label>
+  <span style="max-width:48ch">Jira no tiene estimaciones cargadas: el plan usa estos supuestos editables y semanas de 40 h por persona.</span>
+ </div>
+ <div class="phases" id="phases"></div>
+
+ <div class="card"><div class="st" style="margin-top:0">Gantt por proyecto — duración estimada</div><div class="tw"><table class="stack" id="tGantt"></table></div></div>
+
+ <div class="st">Matriz de riesgo <button class="mini" data-x="risk">⬇ Excel</button></div>
+ <div class="card tw"><table class="stack" id="tRisk"></table></div>
+
+ <div class="st">Recomendaciones &amp; buenas prácticas</div>
+ <div class="recs" id="recs"></div>
+
+ <div class="st">Tickets <button class="mini" data-x="tickets">⬇ Excel</button></div>
+ <div class="filters">
+  <input type="search" id="q" placeholder="Buscar por clave o resumen…" aria-label="Buscar">
+  <select id="fPrio" aria-label="Prioridad"><option value="">Todas las prioridades</option></select>
+  <select id="fCat" aria-label="Categoría"><option value="">Todas las categorías</option><option>Por hacer</option><option>En curso</option></select>
+  <select id="fWho" aria-label="Responsable"><option value="">Todos los responsables</option></select>
+  <select id="fAge" aria-label="Antigüedad"><option value="">Cualquier antigüedad</option><option value="90">Más de 90 días</option><option value="180">Más de 180 días</option><option value="stale">Sin actualizar más de 30 días</option></select>
+ </div>
+ <div class="card tw" style="padding:8px 12px"><table class="stack" id="tIss"></table></div>
+ <button class="btn more" id="moreBtn" hidden>Ver más</button>
+ <p class="note" id="tCount"></p>
+</div>
+</div>
+<div class="modal" id="cfg" hidden role="dialog" aria-modal="true" aria-labelledby="cfgT">
+ <div class="mbox">
+  <div class="mhead"><h2 id="cfgT">Configuración del tablero</h2><button class="x" id="cfgClose" aria-label="Cerrar">✕</button></div>
+  <nav class="mtabs" id="cfgTabs"><button data-p="emp" aria-selected="true">Empresa y gerente</button><button data-p="db">Base de datos</button><button data-p="jira">Jira</button><button data-p="mail">Correo de envío</button></nav>
+  <div class="mbody">
+   <section data-p="emp">
+    <div class="frow"><div class="lprev"><img class="brandLogo" id="cfgLogoPrev" alt="Logo actual" src="logo-bpstec.png"></div>
+     <div><label class="fl">Logo de la empresa (PNG, JPG o SVG, máx. 2 MB)<input type="file" id="cfgLogo" accept="image/png,image/jpeg,image/svg+xml,image/webp"></label><button class="mini" id="cfgLogoReset" type="button">Restaurar logo original</button></div></div>
+    <label class="fl">Nombre de la empresa<input id="cEmp" maxlength="80"></label>
+    <label class="fl">Gerente a cargo<input id="cGer" maxlength="80"></label>
+    <label class="fl">Cargo<input id="cCar" maxlength="120"></label>
+    <label class="fl">Usuario del gerente en Jira (nombre visible; se usa para «Mi agenda»)<input id="cJU" maxlength="120"></label>
+   </section>
+   <section data-p="db" hidden>
+    <p class="only">Disponible solo en la versión local con servidor (iniciar.bat).</p>
+    <div class="f2"><label class="fl">Servidor<input id="PGHOST"></label><label class="fl">Puerto<input id="PGPORT" inputmode="numeric"></label></div>
+    <div class="f2"><label class="fl">Base de datos<input id="PGDATABASE"></label><label class="fl">Usuario<input id="PGUSER"></label></div>
+    <label class="fl">Contraseña<input id="PGPASSWORD" type="password" autocomplete="new-password"></label>
+    <button class="mini" type="button" data-test="db">Probar conexión</button>
+   </section>
+   <section data-p="jira" hidden>
+    <p class="only">Disponible solo en la versión local con servidor (iniciar.bat).</p>
+    <label class="fl">Sitio de Jira<input id="JIRA_SITE" placeholder="empresa.atlassian.net"></label>
+    <label class="fl">Correo del usuario de Jira<input id="JIRA_EMAIL" type="email"></label>
+    <label class="fl">Token de API de Jira<input id="JIRA_API_TOKEN" type="password" autocomplete="new-password"></label>
+    <label class="fl">Filtro JQL de tickets<input id="JIRA_JQL"></label>
+    <label class="fl">Proyecto con las épicas del portafolio<input id="JIRA_EPIC_PROJECT"></label>
+    <button class="mini" type="button" data-test="jira">Probar conexión</button>
+   </section>
+   <section data-p="mail" hidden>
+    <p class="only">Disponible solo en la versión local con servidor (iniciar.bat).</p>
+    <div class="f2"><label class="fl">Servidor SMTP<input id="SMTP_HOST" placeholder="smtp.office365.com"></label><label class="fl">Puerto<input id="SMTP_PORT" inputmode="numeric" placeholder="587"></label></div>
+    <label class="fl">Seguridad<select id="SMTP_SECURE"><option value="false">STARTTLS (puerto 587)</option><option value="true">SSL/TLS (puerto 465)</option></select></label>
+    <label class="fl">Correo remitente (usuario SMTP)<input id="SMTP_USER" type="email"></label>
+    <label class="fl">Contraseña del correo<input id="SMTP_PASS" type="password" autocomplete="new-password"></label>
+    <label class="fl">Destinatarios del informe (separados por coma)<input id="MAIL_TO"></label>
+    <button class="mini" type="button" data-test="mail">Enviar correo de prueba</button>
+   </section>
+   <p class="note" id="cfgNote">Las claves se guardan solo en el archivo .env del servidor local. Deje una clave en blanco para conservar la actual.</p>
+  </div>
+  <div class="mfoot"><span class="sc" id="cfgMsg" role="status"></span><button class="tbtn" id="cfgCancel">Cancelar</button><button class="btn" id="cfgSave">Guardar configuración</button></div>
+ </div>
+</div>
+<footer><div class="wrap">
+ <div class="conf"><img class="brandLogo" alt="" src="logo-bpstec.png" style="height:26px;vertical-align:middle;margin-right:10px">Información exclusiva y de uso confidencial de <span class="bEmp">BPSTEC</span>. Prohibida su reproducción o distribución sin autorización.</div>
+ <div class="meta"><span id="fDate"></span><span>Autor creativo y elaborado por: Juan C. Concepción · Gerencia de Proyectos IT</span><span>Fuente: Jira portaldeserviciosbpstec.atlassian.net</span></div>
+</div></footer>
+<script>
+const SNAPSHOT = []; // sin datos incrustados: el tablero lee PostgreSQL (sincronizado con Jira)
+const SNAPSHOT_DATE = '25/05/2026';
+const SNAP_EPICS = [];
+</script>
+<script src="vendor/chart.js/dist/chart.umd.js"></script>
+<script src="vendor/chartjs-plugin-datalabels/dist/chartjs-plugin-datalabels.min.js"></script>
+<script src="vendor/jspdf/dist/jspdf.umd.min.js"></script>
+<script src="vendor/jspdf-autotable/dist/jspdf.plugin.autotable.min.js"></script>
+<script src="vendor/xlsx/dist/xlsx.full.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let JIRA_ROOT = 'https://portaldeserviciosbpstec.atlassian.net', JIRA = JIRA_ROOT + '/browse/';
+// ── Abrir el detalle en Jira ────────────────────────────────────────────────
+const jq = s => '"' + String(s).replace(/(["\\])/g, '\\$1') + '"';
+const PICK = {};
+function scopeJql(){ const ps=[...new Set(DATA.map(i=>i.proyecto_clave))];
+  return scope==='ALL' ? `project in (${ps.join(', ')})` : scope==='ME' ? 'assignee = currentUser()' : `project = ${scope}`; }
+function goJira(jql){ const a=document.createElement('a'); a.href=`${JIRA_ROOT}/issues/?jql=${encodeURIComponent(jql)}`; a.target='_blank'; a.rel='noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+// extra = condición JQL equivalente (consulta viva); sin ella, o con el filtro de texto activo, se abre la lista exacta de claves
+function openJira(list, extra, label){
+  const filt = !!$('oq').value.trim();
+  if(extra !== undefined && extra !== null && !filt) goJira(`${scopeJql()} AND statusCategory != Done${extra ? ' AND ' + extra : ''} ORDER BY priority DESC, created ASC`);
+  else if(list.length) goJira(`key in (${list.slice(0,400).map(i=>i.clave).join(', ')}) ORDER BY priority DESC, created ASC`);
+  else { tmsg('No hay tickets para mostrar en Jira.'); return; }
+  tmsg(`Abriendo en Jira: ${label||'detalle'} · ${list.length} tickets${list.length>400?' (primeros 400)':''}`);
+}
+const statusJql = list => { const st=[...new Set(list.map(i=>i.estado))]; return st.length ? `status in (${st.map(jq).join(', ')})` : null; };
+const levJql = l => l==='Highest'||l==='High' ? `priority = ${l}` : 'priority not in (Highest, High)';
+let PM_NAME = 'Juan Concepcion';
+const PNAME = {ALL:'Vista general',ME:'Mi agenda'}; // el resto se toma del nombre del proyecto en Jira
+const PCOL = {ALL:'#7fd3b0',ME:'#f472b6',PSA:'#ed914e'};
+const XCOL = ['#38bdf8','#a78bfa','#ed914e','#2dd4bf','#f472b6'];
+const PRIO = ['Highest','High','Medium','Normal','Low','Lowest'];
+const C = {mint:'#7fd3b0',teal:'#2dd4bf',sky:'#38bdf8',violet:'#a78bfa',gold:'#ed914e',orange:'#ff9f43',red:'#ff4d6d',lime:'#a3e635',pink:'#f472b6',slate:'#6b8f80'};
+const DAY = 864e5, today = new Date(); today.setHours(0,0,0,0);
+const fmt = d => d.toLocaleDateString('es-DO',{day:'2-digit',month:'short'}).replace('.','');
+let emptyDB = false;
+let DATA = [], scope = 'ALL', sortK = 'age', sortD = -1, shown = 50, apiOK = false;
+const charts = {};
+
+const isQA = i => /QA|VALIDA|Pending Validation|prueba/i.test(i.estado);
+const isBlocked = i => /BLOQUE|Blocked/i.test(i.estado);
+const isWait = i => /Esperando|Pendiente \(|Backlog/i.test(i.estado);
+const isEpic = i => /Epic/i.test(i.tipo);
+const pcol = p => projColor(p);
+function projColor(k){ if(PCOL[k]) return PCOL[k]; const ks=[...new Set(DATA.map(i=>i.proyecto_clave))]; return XCOL[ks.indexOf(k)%XCOL.length]; }
+function prep(rows){ return rows.map(i => ({...i, prioridad:({"Muy Alta":"Highest","Alta":"High","Baja":"Low","Muy Baja":"Lowest"})[i.prioridad]||i.prioridad,
+  age: Math.max(0, Math.round((today - new Date(i.creada+'T00:00:00'))/DAY)),
+  idle: Math.max(0, Math.round((today - new Date(i.actualizada+'T00:00:00'))/DAY)) })); }
+const baseSel = () => scope==='ALL' ? DATA : scope==='ME' ? DATA.filter(i => i.asignado===PM_NAME) : DATA.filter(i => i.proyecto_clave===scope);
+const norm = s => String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const sel = () => { const b = baseSel(), q = norm($('oq').value.trim()); if(!q) { $('oqc').textContent=''; return b; }
+  const r = b.filter(i => norm([i.clave,i.resumen,i.asignado,i.estado,i.prioridad,i.tipo,PNAME[i.proyecto_clave]].join(' ')).includes(q));
+  $('oqc').textContent = `${r.length} de ${b.length} tickets`; return r; };
+const count = (arr,f) => arr.reduce((m,i) => (m[f(i)] = (m[f(i)]||0)+1, m), {});
+function hours(arr){ const hT=+$('hT').value||8, hE=+$('hE').value||40; return arr.reduce((s,i)=>s+(isEpic(i)?hE:hT),0); }
+function cap(){ return Math.max(1,+$('ppl').value||1)*40*(Math.min(100,Math.max(10,+$('ded').value||60))/100); }
+const weeks = h => Math.max(1, Math.ceil(h/cap()));
+const sem = w => `${w} ${w===1?'semana':'semanas'}`;
+function statusGroup(i){ if(isBlocked(i)) return 'Bloqueado'; if(isQA(i)) return 'En validación QA'; if(/Esperando/i.test(i.estado)) return 'Esperando ayuda';
+  if(/Backlog/i.test(i.estado)) return 'Pendiente (Backlog)'; if(i.categoria==='En curso') return 'En curso'; return 'Por hacer / Abierto'; }
+const SG = [['Por hacer / Abierto',C.sky],['En curso',C.mint],['Pendiente (Backlog)',C.violet],['En validación QA',C.gold],['Esperando ayuda',C.pink],['Bloqueado',C.red]];
+
+function bars(el, entries, max){
+  $(el).innerHTML = entries.map(([k,v,c]) => `<div class="row"><span class="lab" title="${esc(k)}">${esc(k)}</span><div class="bar"><i style="width:${(v/max*100).toFixed(1)}%;background:linear-gradient(90deg,${c},${c}cc);box-shadow:0 0 10px ${c}55"></i></div><span class="n">${v}</span></div>`).join('');
+}
+function chart(id, cfg){ if(!window.Chart) return; charts[id]?.destroy(); charts[id] = new Chart($(id), cfg); }
+function donut(id, labels, data, colors){
+  chart(id,{type:'doughnut',data:{labels,datasets:[{data,backgroundColor:colors,borderColor:'#0a2219',borderWidth:2,hoverOffset:6}]},
+   options:{responsive:true,maintainAspectRatio:false,cutout:'66%',plugins:{legend:{position:'bottom',labels:{padding:10,boxWidth:10,font:{size:11},color:'#a9c8bb'}}}},
+   plugins:[{id:'c',afterDraw(ch){const {ctx,chartArea:a}=ch;const t=data.reduce((x,y)=>x+y,0);ctx.save();ctx.textAlign='center';ctx.fillStyle='#e8f6ef';ctx.font="30px 'Bebas Neue',Impact,'Arial Narrow',sans-serif";const cx=(a.left+a.right)/2,cy=(a.top+a.bottom)/2;ctx.fillText(t,cx,cy+4);ctx.font="10px 'JetBrains Mono'";ctx.fillStyle='#5f8a77';ctx.fillText('TICKETS',cx,cy+22);ctx.restore();}}]});
+}
+
+
+// ── Motor de gráficos: tipo seleccionable + etiquetas de cantidad y % ─────────
+const VT_OPTS = {
+  single:[['doughnut','Dona'],['pie','Circular'],['polarArea','Polar'],['bar-h','Barras'],['bar-v','Columnas'],['line','Línea']],
+  multi:[['bar-h-stack','Barras apiladas'],['bar-v-stack','Columnas apiladas'],['bar-h','Barras agrupadas'],['bar-v','Columnas agrupadas'],['line','Líneas']],
+  trend:[['bar-v','Columnas'],['line','Línea'],['area','Área'],['bar-h','Barras']] };
+const VT_DEF = {chEstado:'doughnut',chPrio:'doughnut',chProj:'bar-h-stack',chLoad:'bar-h-stack',chTrend:'bar-v',chAge:'bar-h'};
+let VT = {...VT_DEF}; try{ Object.assign(VT, JSON.parse(localStorage.getItem('bpstecVT')||'{}')); }catch(_){}
+const alpha = (h,a) => { const n=parseInt(h.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; };
+const MONO = {family:"'JetBrains Mono', monospace", weight:600, size:11};
+function viz(id, d){
+  const t = VT[id] || VT_DEF[id], multi = d.series.length > 1;
+  const round = ['doughnut','pie','polarArea'].includes(t), line = t==='line'||t==='area', horiz = t.startsWith('bar-h'), stack = t.endsWith('-stack');
+  const sum = d.labels.map((_,j) => d.series.reduce((s,x)=>s+(x.data[j]||0),0)), grand = sum.reduce((a,b)=>a+b,0) || 1, maxS = Math.max(1,...sum);
+  const pct = v => Math.round(v/grand*100);
+  const ds = d.series.map(s => { const col = s.color || C.mint;
+    return { label:s.label, data:s.data, stack: stack ? 's' : undefined,
+      backgroundColor: line ? (t==='area' ? alpha(col,.22) : col) : (multi ? col : (s.colors || col)),
+      borderColor: round ? '#0a2219' : col, borderWidth: round ? 2 : line ? 2.5 : 0, borderRadius: round||line ? 0 : 4,
+      fill: t==='area', tension:.35, pointRadius: line ? 4 : 0, pointBackgroundColor: multi ? col : (s.colors || col), hoverOffset: round ? 6 : 0 }; });
+  const ax = { grid:{color:'rgba(255,255,255,.05)'}, ticks:{color:'#8fb3a3',font:{size:10},precision:0}, stacked:stack, beginAtZero:true, grace:'14%' };
+  const cat = { grid:{display:false}, ticks:{color:'#cfe6dc',font:{size:11},autoSkip:false}, stacked:stack };
+  const plugins = [];
+  if (t==='doughnut') plugins.push({id:'ctr',afterDraw(ch){const {ctx,chartArea:a}=ch;ctx.save();ctx.textAlign='center';ctx.fillStyle='#e8f6ef';ctx.font="30px 'Bebas Neue',Impact,sans-serif";const cx=(a.left+a.right)/2,cy=(a.top+a.bottom)/2;ctx.fillText(grand===1&&!sum[0]?0:grand,cx,cy+4);ctx.font="10px 'JetBrains Mono'";ctx.fillStyle='#5f8a77';ctx.fillText(d.unit||'TICKETS',cx,cy+22);ctx.restore();}});
+  if (multi && stack) plugins.push({id:'tot',afterDatasetsDraw(ch){const {ctx}=ch;ctx.save();ctx.font="600 11px 'JetBrains Mono'";ctx.fillStyle='#e8f6ef';
+    const meta = ch.data.datasets.map((_,k)=>ch.getDatasetMeta(k)).filter(m=>!m.hidden);
+    sum.forEach((v,j)=>{ if(!v) return; let el=null; for(const m of meta){ const e=m.data[j]; if(!e) continue; if(!el || (horiz? e.x>el.x : e.y<el.y)) el=e; }
+      if(!el) return; const txt=`${v} · ${pct(v)}%`; if(horiz){ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(txt,el.x+6,el.y);} else {ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(txt,el.x,el.y-4);} });
+    ctx.restore();}});
+  chart(id, { type: round ? t : line ? 'line' : 'bar', data:{labels:d.labels, datasets:ds}, plugins,
+    options:{ responsive:true, maintainAspectRatio:false, indexAxis: horiz ? 'y' : 'x', cutout: t==='doughnut' ? '60%' : undefined,
+      onClick:(e,els)=>{ if(els.length && d.pick) d.pick(els[0].index, els[0].datasetIndex); },
+      onHover:(e,els)=>{ e.native.target.style.cursor = els.length && d.pick ? 'pointer' : 'default'; },
+      layout:{padding:{right: horiz ? 70 : 8, top: round ? 4 : 18}},
+      scales: round ? (t==='polarArea' ? {r:{grid:{color:'rgba(255,255,255,.06)'},ticks:{display:false},angleLines:{color:'rgba(255,255,255,.06)'}}} : {}) : (horiz ? {x:ax, y:cat} : {x:cat, y:ax}),
+      plugins:{
+        legend:{ display: round || multi, position:'bottom', labels:{padding:10,boxWidth:10,font:{size:11},color:'#a9c8bb',
+          generateLabels: round ? (ch => ch.data.labels.map((l,j)=>({text:`${l}: ${sum[j]} (${pct(sum[j])}%)`, fillStyle:(ds[0].backgroundColor||[])[j], strokeStyle:'transparent', hidden: !ch.getDataVisibility(j), index:j, fontColor:'#a9c8bb'}))) : undefined } },
+        tooltip:{ callbacks:{ label: c => { const v=c.raw||0; return ` ${multi?c.dataset.label+': ':''}${v} (${Math.round(v/(multi?(sum[c.dataIndex]||1):grand)*100)}%${multi?' del grupo':''})`; } } },
+        datalabels:{
+          display: c => { const v=c.dataset.data[c.dataIndex]; if(!v) return false; if(round) return v/grand >= .035; if(multi && stack) return v/maxS >= .07; return true; },
+          formatter: (v,c) => round ? `${v}\n${pct(v)}%` : (multi && stack) ? v : multi ? v : `${v} · ${pct(v)}%`,
+          color: (round || (multi && stack)) ? '#04140e' : '#e8f6ef', textAlign:'center', font: MONO,
+          anchor: (round || (multi && stack)) ? 'center' : 'end', align: (round || (multi && stack)) ? 'center' : line ? 'top' : 'end', offset:4, clamp:true }
+      } } });
+}
+function fillVizSelects(){ document.querySelectorAll('select.vt').forEach(s => { s.innerHTML = VT_OPTS[s.dataset.k].map(([v,l])=>`<option value="${v}">${l}</option>`).join(''); s.value = VT[s.dataset.c]; }); }
+document.addEventListener('change', e => { if(!e.target.matches('select.vt')) return; VT[e.target.dataset.c] = e.target.value; try{ localStorage.setItem('bpstecVT', JSON.stringify(VT)); }catch(_){} render(); });
+
+function renderTabs(){
+  const c = count(DATA, i=>i.proyecto_clave);
+  c.ME = DATA.filter(i=>i.asignado===PM_NAME).length;
+  const keys = ['ALL','ME', ...Object.keys(c).filter(k=>k!=='ME').sort((a,b)=>c[b]-c[a])];
+  $('tabs').innerHTML = keys.map(k => `<button class="tab" role="tab" data-k="${esc(k)}" aria-selected="${k===scope}"><span class="dot" style="background:${projColor(k)};box-shadow:0 0 8px ${projColor(k)}"></span>${esc(PNAME[k]||k)}<span class="c">${k==='ALL'?DATA.length:c[k]}</span></button>`).join('');
+}
+
+function render(){
+  const S = sel(), n = S.length;
+  const hi = S.filter(i=>i.prioridad==='Highest'), hh = S.filter(i=>i.prioridad==='High');
+  const qa = S.filter(isQA), old = S.filter(i=>i.age>90), un = S.filter(i=>i.asignado==='Sin asignar'), bl = S.filter(isBlocked);
+  const stale = S.filter(i=>i.idle>30), cur = S.filter(i=>i.categoria==='En curso');
+  const who = Object.entries(count(S,i=>i.asignado)).sort((a,b)=>b[1]-a[1]);
+  const top = who[0] || ['—',0];
+  const H = hours(S), pct = x => n ? Math.round(x/n*100) : 0;
+  $('panel').style.animation='none'; void $('panel').offsetWidth; $('panel').style.animation='';
+  $('opsHead').innerHTML = `<b>${n} tickets abiertos${scope==='ALL'?'':' · '+esc(PNAME[scope]||scope)}</b> · ${hi.length+hh.length} de prioridad alta · ${old.length} con más de 90 días. ` + esc(`${top[0]} concentra ${top[1]} tickets (${pct(top[1])}%). ${stale.length} llevan más de 30 días sin actualizarse. Esfuerzo estimado: ${H.toLocaleString('es')} h ≈ ${Math.round(H/8)} días/persona, unas ${sem(weeks(H))} con el equipo y la dedicación del plan.`);
+  $('kpis').innerHTML = [
+    ['#7fd3b0', n, 'Total tickets', `${cur.length} en curso · ${n-cur.length} por hacer`, pct(cur.length), 'en curso', S, ''],
+    ['#a78bfa', H.toLocaleString('es'), 'Horas estimadas', `≈ ${Math.round(H/8)} días/persona · ${sem(weeks(H))}`, null, '', S, ''],
+    ['#ff4d6d', hi.length, 'Prioridad Highest', `${hi.filter(i=>i.age>30).length} con más de 30 días`, pct(hi.length), '', hi, 'priority = Highest'],
+    ['#ff9f43', hh.length, 'Prioridad High', `${hh.filter(i=>i.idle>30).length} sin actualizar >30 d`, pct(hh.length), '', hh, 'priority = High'],
+    ['#ed914e', qa.length, 'En validación QA', `${qa.filter(i=>i.idle>14).length} esperan >14 días`, pct(qa.length), '', qa, statusJql(qa)],
+    ['#f472b6', old.length, 'Antigüedad >90 días', `${S.filter(i=>i.age>365).length} con más de un año`, pct(old.length), '', old, 'created <= -90d'],
+    ['#38bdf8', un.length+bl.length, 'Sin dueño / bloqueados', `${un.length} sin asignar · ${bl.length} bloqueados`, pct(un.length+bl.length), '', [...un,...bl], bl.length ? `(assignee is EMPTY OR ${statusJql(bl)})` : 'assignee is EMPTY'],
+  ].map((k,j) => { PICK['kpi'+j] = k; return k; }).map(([c,v,l,s,p,pl],j) => `<div class="kpi" style="--k:${c}" role="link" tabindex="0" data-pick="kpi${j}" title="Ver el detalle en Jira"><span class="go">Jira ↗</span><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${esc(s)}</div>${p==null?'':`<div class="m"><i style="width:${p}%"></i></div><div class="mp">${p}% ${pl||'del total'}</div>`}</div>`).join('');
+
+  // Estado y prioridad
+  const sg = count(S, statusGroup), sgE = SG.filter(([k])=>sg[k]);
+  viz('chEstado', {pick:j=>{ const l=S.filter(i=>statusGroup(i)===sgE[j][0]); openJira(l, statusJql(l), sgE[j][0]); }, labels:sgE.map(x=>x[0]), series:[{label:'Tickets', data:sgE.map(x=>sg[x[0]]), colors:sgE.map(x=>x[1])}]});
+  const pr = PRIO.filter(p=>S.some(i=>i.prioridad===p));
+  const PC = {Highest:C.red,High:C.orange,Medium:C.gold,Normal:C.teal,Low:C.slate,Lowest:C.slate};
+  viz('chPrio', {pick:j=>openJira(S.filter(i=>i.prioridad===pr[j]), `priority = ${jq(pr[j])}`, 'Prioridad '+pr[j]), labels:pr, series:[{label:'Tickets', data:pr.map(p=>S.filter(i=>i.prioridad===p).length), colors:pr.map(p=>PC[p])}]});
+  // Proyecto x prioridad
+  const lev = [['Highest',C.red],['High',C.orange],['Normal / otras',C.mint]];
+  const lv = (i,l) => l==='Highest'||l==='High' ? i.prioridad===l : !['Highest','High'].includes(i.prioridad);
+  const byP = Object.entries(count(S,i=>i.proyecto_clave)).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+  viz('chProj', {pick:(j,k)=>openJira(S.filter(i=>i.proyecto_clave===byP[j] && lv(i,lev[k][0])), `project = ${byP[j]} AND ${levJql(lev[k][0])}`, `${PNAME[byP[j]]||byP[j]} · ${lev[k][0]}`), labels:byP.map(k=>PNAME[k]||k), series:lev.map(([l,c])=>({label:l, color:c, data:byP.map(k=>S.filter(i=>i.proyecto_clave===k && lv(i,l)).length)}))});
+  // Carga por responsable
+  const avg = n/Math.max(1,who.length);
+  $('wLoad').style.height = (VT.chLoad.startsWith('bar-h') ? Math.max(240, who.length*34+70) : 300) + 'px';
+  viz('chLoad', {pick:(j,k)=>openJira(S.filter(i=>i.asignado===who[j][0] && lv(i,lev[k][0])), null, `${who[j][0]} · ${lev[k][0]}`), labels:who.map(([w])=>w.length>22?w.slice(0,21)+'…':w), series:lev.map(([l,c])=>({label:l==='Normal / otras'?'Resto':l, color:c, data:who.map(([w])=>S.filter(i=>i.asignado===w && lv(i,l)).length)}))});
+  const over = who.filter(([w,v]) => w!=='Sin asignar' && v>avg*1.5).map(([w])=>w);
+  $('loadNote').innerHTML = over.length ? `⚠ <b>${esc(over.join(', '))}</b> superan 1,5 veces la media (${avg.toFixed(0)} tickets por persona). Redistribuir.` : 'Carga repartida sin picos por encima de 1,5 veces la media.';
+  // Tendencia mensual
+  const ms=[]; for(let k=11;k>=0;k--){ const d=new Date(today.getFullYear(), today.getMonth()-k, 1); ms.push([d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'), d]); }
+  viz('chTrend', {pick:j=>{ const [k,d]=ms[j], nx=new Date(d.getFullYear(), d.getMonth()+1, 1), f=x=>x.toISOString().slice(0,10); openJira(S.filter(i=>i.creada.slice(0,7)===k), `created >= "${f(d)}" AND created < "${f(nx)}"`, 'Creados en '+k); }, labels:ms.map(([,d])=>d.toLocaleDateString('es',{month:'short'}).replace('.','')), series:[{label:'Tickets', color:C.mint, data:ms.map(([k])=>S.filter(i=>i.creada.slice(0,7)===k).length)}]});
+  // Antigüedad
+  const bk = [['0–30 días',0,30,C.mint],['31–90 días',31,90,C.teal],['91–180 días',91,180,C.gold],['181–365 días',181,365,C.orange],['Más de 1 año',366,1e9,C.red]];
+  viz('chAge', {pick:j=>{ const [l,a,b]=bk[j]; openJira(S.filter(i=>i.age>=a&&i.age<=b), [a?`created <= -${a}d`:'', b<1e8?`created > -${b+1}d`:''].filter(Boolean).join(' AND '), l); }, labels:bk.map(b=>b[0]), series:[{label:'Tickets', data:bk.map(([,a,b])=>S.filter(i=>i.age>=a&&i.age<=b).length), colors:bk.map(b=>b[3])}]});
+
+  const M={hi,hh,qa,old,un,bl,stale,top,n}; health(S,M); insights(S,M);
+  phases(S); gantt(S); risks(S,M); recs(S,{hi,qa,old,un,stale,top,over}); table();
+}
+
+
+function health(S,m){
+  const n=Math.max(1,m.n), p = x=>x/n;
+  let s = 100 - Math.min(25, p(m.old.length)*35) - Math.min(20, p(m.stale.length)*25) - Math.min(20, m.hi.filter(i=>i.age>30).length*2.5)
+          - Math.min(15, Math.max(0,(m.top[1]/n-.15))*60) - Math.min(10, p(m.un.length+m.bl.length)*60) - Math.min(10, m.qa.filter(i=>i.idle>14).length);
+  s = Math.max(0, Math.round(s));
+  const c = s>=70 ? '#7fd3b0' : s>=45 ? '#ed914e' : '#ff4d6d', L = s>=70 ? 'Saludable' : s>=45 ? 'Atención' : 'Riesgo alto';
+  const R=74, len=Math.PI*R, off=len*(1-s/100);
+  $('gauge').innerHTML = `<svg viewBox="0 0 190 120" role="img" aria-label="Índice de salud ${s} de 100"><defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#ff4d6d"/><stop offset=".5" stop-color="#ed914e"/><stop offset="1" stop-color="#7fd3b0"/></linearGradient><filter id="gw"><feGaussianBlur stdDeviation="3"/></filter></defs>
+   <path d="M21 100 A74 74 0 0 1 169 100" fill="none" stroke="#0f2e22" stroke-width="14" stroke-linecap="round"/>
+   <path d="M21 100 A74 74 0 0 1 169 100" fill="none" stroke="url(#gg)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${len}" stroke-dashoffset="${off}" filter="url(#gw)" opacity=".6"/>
+   <path d="M21 100 A74 74 0 0 1 169 100" fill="none" stroke="url(#gg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${len}" stroke-dashoffset="${off}"><animate attributeName="stroke-dashoffset" from="${len}" to="${off}" dur="1.2s" fill="freeze"/></path>
+   <text x="95" y="92" text-anchor="middle" font-family="Bebas Neue, Impact, sans-serif" font-size="48" fill="${c}">${s}</text><text x="95" y="112" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#8fb3a3">/ 100 · ${L.toUpperCase()}</text></svg>
+   <div class="gl">Índice de salud IT</div><div class="gs">Antigüedad, seguimiento, críticos y carga</div>`;
+}
+function insights(S,m){
+  const n=Math.max(1,m.n), tot=S.length;
+  const byP = Object.entries(count(S,i=>i.proyecto_clave)).sort((a,b)=>b[1]-a[1]);
+  const last30 = S.filter(i=>i.age<=30).length, prev = S.filter(i=>i.age>30&&i.age<=60).length;
+  const oldest = [...S].sort((a,b)=>b.age-a.age)[0];
+  const sys = [['Libra',/libra/i],['OneStream / OS',/onestream|\bOS[_ ]|\bOS\b/i],['IA / Copilot / Claude',/\bIA\b|claude|copilot|chatgpt|ai foundry|agente/i],['Facturación',/factur|\bNC\b|timbrar|comprobante/i],['Inventario / almacén',/inventar|almac|stock|expediente/i]]
+    .map(([k,r])=>[k,S.filter(i=>r.test(i.resumen)).length]).sort((a,b)=>b[1]-a[1]);
+  const crit = m.hi.filter(i=>i.age>30).sort((a,b)=>b.age-a.age)[0];
+  const I = [
+    ['#ff4d6d','!', crit ? `<b>${esc(crit.clave)}</b> es el crítico más antiguo: <b>${crit.age} días</b> abierto (${esc(crit.asignado)}). Priorizarlo en la próxima revisión.` : 'No hay tickets Highest con más de 30 días abiertos.'],
+    ['#ed914e','∑', `<b>${sys[0][0]}</b> aparece en <b>${sys[0][1]}</b> tickets (${Math.round(sys[0][1]/n*100)}%), seguido de ${esc(sys[1][0])} (${sys[1][1]}). Es el sistema con más demanda.`],
+    ['#38bdf8','↗', `En los últimos 30 días entraron <b>${last30}</b> tickets que siguen abiertos, frente a ${prev} del mes anterior: ${last30>prev?'<b>la demanda está creciendo</b>':'la entrada se mantiene o baja'}.`],
+    ['#a78bfa','◎', `<b>${esc(m.top[0])}</b> sostiene el ${Math.round(m.top[1]/n*100)}% de la carga. Repartir ${Math.max(0,Math.round(m.top[1]-n/Math.max(1,new Set(S.map(i=>i.asignado)).size)))} tickets la acercaría a la media del equipo.`],
+    ['#7fd3b0','⌛', `El ticket más antiguo es <b>${esc(oldest?.clave||'—')}</b> con ${oldest?.age||0} días. Hay <b>${m.old.length}</b> con más de 90 días: candidatos a depuración.`],
+    ['#f472b6','⟳', `<b>${m.stale.length}</b> tickets (${Math.round(m.stale.length/n*100)}%) no se actualizan desde hace más de 30 días. Una alerta automática a los 14 días cortaría este estancamiento.`],
+  ];
+  if(byP.length>1) I.splice(2,0,['#2dd4bf','▦', `<b>${esc(PNAME[byP[0][0]]||byP[0][0])}</b> concentra ${byP[0][1]} de ${tot} tickets (${Math.round(byP[0][1]/tot*100)}%).`]);
+  $('ins').innerHTML = I.slice(0,6).map(([c,ic,t],j)=>`<div class="in" style="--c:${c};animation-delay:${j*90}ms"><span class="ic">${ic}</span><span>${t}</span></div>`).join('');
+}
+// Red neuronal animada del encabezado
+{
+  const cv=$('net'), ctx=cv.getContext('2d'); let W=0,H=0,P=[];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function size(){ const r=cv.getBoundingClientRect(), d=devicePixelRatio||1; W=r.width; H=r.height; cv.width=W*d; cv.height=H*d; ctx.setTransform(d,0,0,d,0,0);
+    const k=Math.round(Math.min(90, W*H/9000)); P=Array.from({length:k},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35,r:Math.random()*1.8+.8})); }
+  function frame(){ ctx.clearRect(0,0,W,H);
+    for(const p of P){ p.x+=p.vx; p.y+=p.vy; if(p.x<0||p.x>W) p.vx*=-1; if(p.y<0||p.y>H) p.vy*=-1; }
+    for(let i=0;i<P.length;i++) for(let j=i+1;j<P.length;j++){ const a=P[i],b=P[j],d=Math.hypot(a.x-b.x,a.y-b.y); if(d<120){ ctx.strokeStyle=`rgba(127,211,176,${(1-d/120)*.35})`; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); } }
+    for(const p of P){ ctx.fillStyle='rgba(127,211,176,.9)'; ctx.shadowColor='#7fd3b0'; ctx.shadowBlur=8; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill(); }
+    ctx.shadowBlur=0; if(!reduce) requestAnimationFrame(frame); }
+  const roN = new ResizeObserver(()=>{ size(); if(reduce) frame(); }); roN.observe(cv);
+  size(); frame();
+}
+
+
+// ── PORTAFOLIO DE TRANSFORMACIÓN DIGITAL ───────────────────────────────────
+let EPICS = [];
+const PILLARS = [
+  ['IA','IA & fábrica de software','#7fd3b0', /\bIA\b|\bAI\b|AGENTE|FABRICA|AUTOMATIZ/i],
+  ['FE','Facturación electrónica e-CF','#f472b6', /E-?CF|FACTURA|DGII|ENCF/i],
+  ['ERP','ERP Transdealer & Transaccional','#a78bfa', /TRANSDEALER|TRANSACCIONAL|ERP|FORMS|ORACLE/i],
+  ['IMP','Implementaciones de clientes','#38bdf8', /IMPLEMENT|MIGRAC|PARAMETRIZ|CAPACIT/i],
+  ['APP','Apps, CRM & otros','#ed914e', /./],
+];
+const pillarOf = e => PILLARS.find(p => p[3].test(e.resumen)) || PILLARS[4];
+const NICE = {MS_TI_IA_AGENTE_ACTAS:'Agente IA de actas de reunión',MS_LOG_ETIQUETADO:'Etiquetado logístico con IA',OS_CONSOLIDACION_2026:'OneStream · Consolidación 2026',OS_BUDGET_2027:'OneStream · Presupuesto 2027',
+  'OS_REDISEÑO_DS':'OneStream · Rediseño de DataSources',OS_DS_AGENTES:'OneStream · DataSource de agentes',OS_EXPLOT_DATA:'OneStream · Explotación de datos',OS_UPGRADE_v9:'OneStream · Upgrade v9',OS_LANDING_PAGE:'OneStream · Landing page',
+  MS_ADMLOG_INT_CARGO_LIBRA:'Integración Cargo.es → Libra (Fabric + RPA)',LB_KEYWORDS_EXPEDIENTES_ADM_LOGIST:'Libra · Keywords de expedientes logísticos',LB_LIMITES_CREDITO_VCE:'Libra · Límites de crédito VCE',
+  MS_TI_APP_GESTION_ACTIVOS:'App de gestión de activos TI',MS_HHRR_LMS:'Learning Hub',LB_CANAL_IMPORTACION_VCE:'Libra · Canal de importación VCE',LB_FORMACION_LIBRA_RRHH:'Formación Libra RRHH',
+  EP_SH_IMPL_CALIDAD:'SharePoint de Calidad',EP_OPS_ACT_HPIS:'Actualización HPIS (Operaciones)',OS_COST_POOL:'OneStream · Cost Pools'};
+const nice = s => NICE[s] || s.replace(/^\d+\.\s*/,'').replace(/_/g,' ');
+const ring = (p,c) => { const R=30,L=2*Math.PI*R,o=L*(1-p/100); return `<svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="${R}" fill="none" stroke="#0f2e22" stroke-width="7"/><circle cx="37" cy="37" r="${R}" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${o}" transform="rotate(-90 37 37)" style="filter:drop-shadow(0 0 5px ${c})"><animate attributeName="stroke-dashoffset" from="${L}" to="${o}" dur="1s" fill="freeze"/></circle><text x="37" y="43" text-anchor="middle" font-family="Bebas Neue, Impact, sans-serif" font-size="20" fill="#e8f6ef">${p}%</text></svg>`; };
+const dueInfo = e => { if(!e.vence) return ['s','Sin fecha',null]; const d=Math.round((new Date(e.vence+'T00:00:00')-today)/DAY);
+  return d<0 ? ['r',`Vencida ${-d} d`,d] : d<=30 ? ['o',`Vence en ${d} d`,d] : ['m',`En plazo · ${d} d`,d]; };
+function renderPortfolio(){
+  const act = EPICS.filter(e=>e.abierta), done = EPICS.filter(e=>!e.abierta);
+  const T = act.reduce((s,e)=>s+e.total,0), H = act.reduce((s,e)=>s+e.hechas,0), P = T?Math.round(H/T*100):0;
+  const over = act.filter(e=>dueInfo(e)[0]==='r'), empty = act.filter(e=>!e.total), blk = act.reduce((s,e)=>s+e.bloqueadas,0);
+  const aiDemand = DATA.filter(i=>/claude|copilot|chatgpt|\bIA\b|AI Foundry|agente IA|inteligencia artificial/i.test(i.resumen)).length;
+  $('headline').innerHTML = `<em>${act.length}</em> iniciativas de transformación en curso · <em>${P}%</em> de avance · <span class="w">${over.length}</span> hitos vencidos`;
+  $('sub').textContent = `${done.length} iniciativas entregadas en los últimos 12 meses. ${T-H} tareas pendientes dentro de las épicas, ${empty.length} épicas aún sin desglosar en tareas y ${blk} tarea bloqueada. En paralelo, la operación IT tiene ${DATA.length} tickets abiertos.`;
+  $('pillars').innerHTML = PILLARS.map(([id,name,c]) => { const a=act.filter(e=>pillarOf(e)[0]===id), d=done.filter(e=>pillarOf(e)[0]===id);
+    const t=a.reduce((s,e)=>s+e.total,0), h=a.reduce((s,e)=>s+e.hechas,0), p=t?Math.round(h/t*100):0, ov=a.filter(e=>dueInfo(e)[0]==='r').length;
+    const extra = id==='IA' ? `${aiDemand} solicitudes de IA en la mesa de ayuda (licencias, Copilot, agentes)` : `${[...new Set(a.map(e=>e.asignado))].filter(x=>x!=='Sin asignar').join(', ')||'Sin responsable'}`;
+    PICK['pil'+id] = [...a,...d];
+    return `<div class="pil" style="--c:${c}" role="link" tabindex="0" data-pick="pil${id}" title="Ver las épicas y sus tareas en Jira"><span class="go">Jira ↗</span><div class="top"><div><div class="ic">${id}</div><div class="nm">${esc(name)}</div></div>${ring(p,c)}</div>
+      <div class="st2"><span><b>${a.length}</b>activas</span><span><b>${d.length}</b>entregadas</span><span><b>${t-h}</b>tareas pend.</span>${ov?`<span style="color:var(--red)"><b style="color:var(--red)">${ov}</b>vencidas</span>`:''}</div>
+      <div class="x">${esc(extra)}</div></div>`; }).join('');
+  const pq = norm($('pq').value.trim()), pmatch = e => !pq || norm([e.clave,e.resumen,nice(e.resumen),e.asignado,pillarOf(e)[1],pillarOf(e)[0]].join(' ')).includes(pq);
+  const rows = [...act].filter(pmatch).sort((a,b)=>PILLARS.findIndex(p=>p===pillarOf(a))-PILLARS.findIndex(p=>p===pillarOf(b)) || (b.total?b.hechas/b.total:-1)-(a.total?a.hechas/a.total:-1));
+  $('tRoad').innerHTML = `<thead><tr><th>Iniciativa</th><th>Pilar</th><th>Responsable</th><th style="min-width:130px">Avance</th><th>Pend.</th><th>Fecha objetivo</th></tr></thead><tbody>${rows.map(e=>{const [pid,,c]=pillarOf(e), p=e.total?Math.round(e.hechas/e.total*100):null, [dc,dl]=dueInfo(e);
+    return `<tr><td><a class="key" href="${JIRA}${encodeURIComponent(e.clave)}" target="_blank" rel="noopener">${esc(e.clave)}</a><div style="font-weight:600;margin-top:2px">${esc(nice(e.resumen))}</div></td>
+     <td><span class="ptag" style="background:${c}1f;color:${c}">${pid}</span></td><td style="font-size:11.5px;color:var(--muted)">${esc(e.asignado)}</td>
+     <td>${p===null?'<span class="b s">Sin desglosar</span>':`<div style="display:flex;gap:8px;align-items:center"><div class="pb" style="flex:1"><i style="width:${p}%;background:linear-gradient(90deg,${c}99,${c})"></i></div><span class="mono" style="font-size:11px">${p}%</span></div><div style="font:10px 'JetBrains Mono';color:var(--dim)">${e.hechas}/${e.total} tareas${e.bloqueadas?` · <span style="color:var(--red)">${e.bloqueadas} bloq.</span>`:''}</div>`}</td>
+     <td class="num">${e.total-e.hechas}</td><td><span class="b ${dc}">${dl}</span></td></tr>`}).join('')}</tbody>`;
+  const dShown = done.filter(pmatch);
+  $('pqc').textContent = pq ? `${rows.length} activas · ${dShown.length} entregadas` : '';
+  if(!rows.length) $('tRoad').innerHTML = '<tbody><tr><td style="color:var(--dim)">Sin iniciativas que coincidan con la búsqueda.</td></tr></tbody>';
+  $('wins').innerHTML = dShown.sort((a,b)=>String(b.vence).localeCompare(String(a.vence))).map(e=>{const [pid,,c]=pillarOf(e); return `<div class="win"><span class="ck">✓</span><span><b style="color:var(--text)">${esc(nice(e.resumen))}</b><br><span style="font-size:11px;color:var(--dim)">${esc(e.asignado)} · <span style="color:${c}">${pid}</span></span></span><small>${e.vence?new Date(e.vence+'T00:00:00').toLocaleDateString('es',{month:'short',year:'2-digit'}).replace('.',''):''}</small></div>`}).join('');
+  const zero = act.filter(e=>e.total>0 && e.hechas===0).sort((a,b)=>b.total-a.total)[0];
+  const ready = act.filter(e=>e.total>0 && e.hechas===e.total);
+  const D = [
+    over.length && ['#ff4d6d','FECHA', `<b>${over.length} épicas con fecha objetivo vencida</b> (${esc(over.map(e=>nice(e.resumen).replace('OneStream · ','')).slice(0,4).join(', '))}${over.length>4?'…':''}). Replanificar con el responsable y comunicar nuevas fechas.`],
+    zero && ['#ff9f43','0%', `<b>${esc(nice(zero.resumen))}</b> tiene ${zero.total} tareas y ningún avance cerrado. Confirmar alcance, recursos y primer hito.`],
+    empty.length && ['#ed914e','ALC', `<b>${empty.length} épicas sin tareas</b>: definir alcance y desglose antes de comprometer fechas.`],
+    ready.length && ['#7fd3b0','OK', `<b>${esc(ready.map(e=>nice(e.resumen)).join(', '))}</b> ${ready.length>1?'tienen':'tiene'} todas sus tareas finalizadas: validar y cerrar la épica.`],
+    blk && ['#ff4d6d','BLQ', `<b>${blk} tarea bloqueada</b> en el portafolio (${esc(act.filter(e=>e.bloqueadas).map(e=>nice(e.resumen)).join(', '))}). Desbloquear con el key user.`],
+  ].filter(Boolean);
+  $('pmDec').innerHTML = D.map(([c,k,txt])=>`<div class="dec" style="--c:${c}"><i>${k}</i><span>${txt}</span></div>`).join('');
+}
+
+function monday(d){ const x=new Date(d); const w=(x.getDay()+6)%7; x.setDate(x.getDate()-w+7); return x; }
+function phases(S){
+  const used = new Set(), take = f => { const a=S.filter(i=>!used.has(i.clave)&&f(i)); a.forEach(i=>used.add(i.clave)); return a; };
+  const P = [
+    ['🔥 Desbloqueo crítico',C.red, take(i=>i.prioridad==='Highest'||isBlocked(i)), 'Highest + bloqueados<br>Responsable y fecha por ticket'],
+    ['⚡ Prioridades altas',C.orange, take(i=>i.prioridad==='High'), 'Prioridad High<br>Sprints de 2 semanas'],
+    ['✔ Cierre de validación',C.gold, take(isQA), 'Tickets en QA / validación<br>Confirmar con usuario y cerrar'],
+    ['🧹 Depuración de backlog',C.violet, take(i=>i.age>90), 'Más de 90 días abiertos<br>Cerrar obsoletos, repriorizar'],
+    ['✅ Flujo regular',C.mint, take(()=>true), 'Demanda reciente<br>Seguimiento semanal'],
+  ];
+  let d = monday(today);
+  $('phases').innerHTML = P.map(([t,c,a,items],j) => { const h=hours(a), w=a.length?weeks(h):0, s=new Date(d), e=new Date(d); e.setDate(e.getDate()+w*7-3); if(w) d.setDate(d.getDate()+w*7);
+    PICK['ph'+j] = a;
+    return `<div class="ph" style="--c:${c}" role="link" tabindex="0" data-pick="ph${j}" title="Ver los tickets de esta fase en Jira"><span class="go">Jira ↗</span><div class="n">Fase ${j+1}</div><div class="t">${t}</div><div class="d">${w?`${fmt(s)} — ${fmt(e)} ${e.getFullYear()}`:'Sin tickets'}</div><div class="k">${a.length}</div><div class="pp">${S.length?Math.round(a.length/S.length*100):0}% del total</div><div class="i">${items}<br><b>${h.toLocaleString('es')} h · ${sem(w)}</b></div></div>`; }).join('');
+}
+function gantt(S){
+  const by = Object.entries(count(S,i=>i.proyecto_clave)).sort((a,b)=>b[1]-a[1]);
+  const ded = (+$('ded').value||60)/100;
+  const rows = by.map(([k,v]) => { const a=S.filter(i=>i.proyecto_clave===k), h=hours(a), ppl=new Set(a.map(i=>i.asignado).filter(x=>x!=='Sin asignar')).size||1;
+    return {k,v,h,ppl,w:Math.max(1,Math.ceil(h/(ppl*40*ded))),hi:a.filter(i=>i.prioridad==='Highest'||i.prioridad==='High').length,bl:a.filter(isBlocked).length}; });
+  const mx = Math.max(1,...rows.map(r=>r.w));
+  $('tGantt').innerHTML = `<thead><tr><th>Proyecto</th><th>Tickets</th><th>Horas</th><th>Personas</th><th>Días est.</th><th>Alta prio.</th><th>Bloq.</th><th style="width:40%">Duración relativa (semanas)</th></tr></thead><tbody>${rows.map(r=>{const c=projColor(r.k);return `<tr><td><span class="ptag" style="background:${c}1f;color:${c}">${esc((PNAME[r.k]||r.k).toUpperCase())}</span></td><td class="num">${r.v}</td><td class="num">${r.h.toLocaleString('es')}h</td><td class="num">${r.ppl}</td><td class="num">${Math.ceil(r.h/8/r.ppl)}d</td><td class="num">${r.hi}</td><td>${r.bl?`<span class="b r">${r.bl} bloqueado</span>`:'<span class="b m">0 ✓</span>'}</td><td><div class="gb"><i style="width:${Math.max(16,r.w/mx*100).toFixed(1)}%;background:linear-gradient(90deg,${c},${c}aa)">${sem(r.w)}</i></div></td></tr>`}).join('')}</tbody>`;
+}
+function risks(S,m){
+  const share = m.n ? m.top[1]/m.n : 0, crOld = m.hi.filter(i=>i.age>30).length, qaOld = m.qa.filter(i=>i.idle>14).length;
+  const L = (v,a,b) => v>=b ? ['CRÍTICO','r'] : v>=a ? ['ALTO','o'] : ['CONTROLADO','m'];
+  const R = [
+    ['Concentración de carga', `${m.top[0]} acumula el ${Math.round(share*100)}% de los tickets abiertos`, L(share*100,25,35), 'Redistribuir por módulo (Libra, OneStream, M365, IA) y nombrar suplente por área'],
+    ['Críticos envejecidos', `${crOld} tickets Highest con más de 30 días abiertos`, L(crOld,3,6), 'War room diaria de 15 min con responsable y fecha comprometida'],
+    ['Backlog antiguo', `${m.old.length} tickets con más de 90 días (${Math.round(m.old.length/Math.max(1,m.n)*100)}%)`, L(m.old.length/Math.max(1,m.n)*100,20,35), 'Depuración quincenal: cerrar obsoletos y fusionar duplicados'],
+    ['Validación detenida', `${qaOld} tickets en QA sin movimiento en 14 días`, L(qaOld,5,10), 'Cierre automático tras 10 días sin respuesta del usuario, con aviso previo'],
+    ['Tickets sin dueño', `${m.un.length} sin asignar · ${m.bl.length} bloqueados`, L(m.un.length+m.bl.length,5,12), 'Asignación obligatoria en triage; cada épica con líder definido'],
+    ['Seguimiento', `${m.stale.length} tickets sin actualizar en más de 30 días`, L(m.stale.length/Math.max(1,m.n)*100,25,45), 'Alerta automática en Jira a los 14 días sin actividad'],
+  ];
+  $('tRisk').innerHTML = `<thead><tr><th>#</th><th>Riesgo</th><th>Evidencia actual</th><th>Nivel</th><th>Acción propuesta</th></tr></thead><tbody>${R.map((r,j)=>`<tr><td class="mono" style="color:var(--dim)">R${j+1}</td><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td><span class="b ${r[2][1]}">${r[2][0]}</span></td><td style="font-size:12px;color:var(--muted)">${esc(r[3])}</td></tr>`).join('')}</tbody>`;
+}
+function recs(S,m){
+  const R = [
+    [C.red,'🚨 Inmediato — esta semana',[`Revisar los ${m.hi.length} tickets Highest y fijar fecha de cierre`,`Asignar responsable a los ${m.un.length} tickets sin asignar`,'Cerrar o devolver los tickets en QA sin respuesta','SLA de respuesta: Highest 4 h · High 24 h']],
+    [C.orange,'⚙ Corto plazo — mes 1',['Sprints de 2 semanas en Proyectos IT',`Depurar los ${m.old.length} tickets con más de 90 días`, m.over.length?`Reducir la carga de ${m.over.join(', ')}`:'Mantener el reparto actual de carga','Definition of Done por tipo de ticket']],
+    [C.violet,'🏗 Mediano plazo — meses 2 y 3',['SLA automático en Jira Service Management','Alertas por tickets sin actividad >14 días','Revisión semanal de estado por proyecto','Base de conocimiento de soluciones recurrentes en Confluence']],
+    [C.mint,'🎯 Mejoras de proceso',['Estimación obligatoria (horas o puntos)','Campo «sistema afectado»: Libra, OneStream, M365, IA','WIP máximo: 5 tickets en curso por persona','Retrospectiva quincenal del equipo IT']],
+    [C.gold,'📊 Métricas a monitorear',['Velocity: tickets cerrados por semana vs. entrantes','Lead time: creación → cierre (meta < 15 días)','MTTR por prioridad',`Backlog >90 días: hoy ${Math.round(m.old.length/Math.max(1,S.length)*100)}% (meta < 20%)`]],
+    [C.sky,'🔧 Herramientas sugeridas',['Jira Automation: asignación por módulo','Confluence: documentación de soluciones','Este Command Center sincronizado cada hora','Teams: aviso de tickets Highest']],
+  ];
+  $('recs').innerHTML = R.map(([c,t,l]) => `<div class="rec" style="--c:${c}"><h4>${t}</h4><ul>${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join('');
+}
+
+function filtered(){
+  const q = $('q').value.trim().toLowerCase(), p=$('fPrio').value, c=$('fCat').value, w=$('fWho').value, a=$('fAge').value;
+  return sel().filter(i => (!q || (i.clave+' '+i.resumen).toLowerCase().includes(q)) && (!p||i.prioridad===p) && (!c||i.categoria===c) && (!w||i.asignado===w) && (!a || (a==='stale' ? i.idle>30 : i.age>+a)));
+}
+const COLS = [['clave','Clave'],['resumen','Resumen'],['estado','Estado'],['prioridad','Prioridad'],['proyecto_clave','Proyecto'],['asignado','Asignado'],['age','Días abierto'],['idle','Sin actualizar']];
+const stBadge = i => { const g=statusGroup(i); return `<span class="b ${g==='Bloqueado'?'r':g==='En validación QA'?'g':g==='En curso'?'m':g==='Esperando ayuda'||g==='Pendiente (Backlog)'?'v':'o'}">${esc(i.estado)}</span>`; };
+const prBadge = p => p==='Highest' ? `<span class="pr r">🔴 ${esc(p)}</span>` : p==='High' ? `<span class="pr o">🟠 ${esc(p)}</span>` : `<span class="pr n">${esc(p)}</span>`;
+function table(){
+  const F = filtered().sort((a,b) => { const x=a[sortK], y=b[sortK]; return (typeof x==='number' ? x-y : sortK==='prioridad' ? PRIO.indexOf(x)-PRIO.indexOf(y) : String(x).localeCompare(String(y)))*sortD; });
+  const V = F.slice(0, shown);
+  $('tIss').innerHTML = `<thead><tr>${COLS.map(([k,l])=>`<th tabindex="0" data-k="${k}">${l} ${sortK===k?(sortD>0?'↑':'↓'):'↕'}</th>`).join('')}</tr></thead><tbody>${V.map(i=>`<tr>
+   <td><a class="key" href="${JIRA}${encodeURIComponent(i.clave)}" target="_blank" rel="noopener">${esc(i.clave)}</a></td><td><div class="sum" title="${esc(i.resumen)}">${esc(i.resumen)}</div></td>
+   <td>${stBadge(i)}</td><td>${prBadge(i.prioridad)}</td><td><span class="ptag" style="background:${projColor(i.proyecto_clave)}1f;color:${projColor(i.proyecto_clave)}">${esc(i.proyecto_clave)}</span></td>
+   <td style="font-size:11.5px;color:var(--muted)">${esc(i.asignado)}</td><td class="num" style="color:${i.age>365?'var(--red)':i.age>90?'var(--orange)':'var(--text)'}">${i.age}d</td><td class="num" style="color:var(--muted)">${i.idle}d</td></tr>`).join('')}</tbody>`;
+  $('moreBtn').hidden = F.length <= shown;
+  $('tCount').textContent = `Mostrando ${V.length} de ${F.length} tickets.`;
+}
+function fillSelects(){
+  const keep = (id, vals) => { const v=$(id).value; const first=$(id).options[0].outerHTML; $(id).innerHTML = first + vals.map(x=>`<option>${esc(x)}</option>`).join(''); if(vals.includes(v)) $(id).value=v; };
+  keep('fPrio', PRIO.filter(p=>DATA.some(i=>i.prioridad===p)));
+  keep('fWho', [...new Set(DATA.map(i=>i.asignado))].sort());
+}
+
+if(window.Chart && window.ChartDataLabels) Chart.register(ChartDataLabels);
+fillVizSelects();
+if(window.Chart){ Chart.defaults.color='#8fb3a3'; Chart.defaults.font.family="'Outfit', sans-serif"; }
+$('tabs').addEventListener('click', e => { const b=e.target.closest('.tab'); if(!b) return; scope=b.dataset.k; shown=50; renderTabs(); render(); try{localStorage.setItem('bpstecScope',scope)}catch(_){} });
+let tq; $('oq').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(() => { shown=50; render(); }, 200); });
+$('pq').addEventListener('input', () => renderPortfolio());
+['q','fPrio','fCat','fWho','fAge'].forEach(id => $(id).addEventListener('input', () => { shown=50; table(); }));
+['hT','hE','ppl','ded'].forEach(id => $(id).addEventListener('change', render));
+$('moreBtn').addEventListener('click', () => { shown += 50; table(); });
+$('tIss').addEventListener('click', e => { const th=e.target.closest('th'); if(!th) return; const k=th.dataset.k; sortD = sortK===k ? -sortD : (k==='age'||k==='idle'?-1:1); sortK=k; table(); });
+$('tIss').addEventListener('keydown', e => { if(e.key==='Enter' && e.target.matches('th')) e.target.click(); });
+$('syncBtn').addEventListener('click', async () => { const b=$('syncBtn'); b.disabled=true; b.textContent='Sincronizando…';
+  try{ const r=await fetch('api/sync',{method:'POST'}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); await load(); $('srcTxt').textContent += ` · ${j.upserted} tickets actualizados`; }
+  catch(err){ $('srcTxt').textContent = 'No se pudo sincronizar: '+err.message; } b.disabled=false; b.textContent='⟳ Sincronizar con Jira'; });
+
+async function load(){
+  emptyDB = false; let rows = SNAPSHOT, src = `Fuente: instantánea Jira ${SNAPSHOT_DATE} · tickets no cerrados`;
+  try{ const r = await fetch('api/issues',{cache:'no-store'}); if(r.ok && (r.headers.get('content-type')||'').includes('json')){ const j=await r.json();
+    if(Array.isArray(j.issues)){ apiOK=true;
+      if(j.issues.length){ rows=j.issues; src=`Fuente: PostgreSQL local · sincronizado ${j.synced_at?new Date(j.synced_at).toLocaleString('es-DO'):'—'}`; }
+      else { emptyDB=true; src=`⚠ La base local no tiene tickets abiertos. Se muestra la instantánea del ${SNAPSHOT_DATE}. Use «Sincronizar con Jira».`; } } } }catch(_){}
+  EPICS = SNAP_EPICS;
+  if(apiOK){ try{ const r=await fetch('api/portfolio',{cache:'no-store'}); const j=await r.json(); if(Array.isArray(j.epics) && j.epics.length) EPICS=j.epics; }catch(_){} }
+  rows.forEach(i=>{ if(!PNAME[i.proyecto_clave] && i.proyecto) PNAME[i.proyecto_clave]=i.proyecto; });
+  DATA = prep(rows); $('srcTxt').textContent = src;
+  await loadBrand(); $('btnMail').hidden = !apiOK; $('syncBtn').hidden = !apiOK;
+  const live = apiOK && !emptyDB; $('live').classList.toggle('snap', !live); $('liveTxt').textContent = live ? 'LIVE' : emptyDB ? 'BD VACÍA' : 'SNAPSHOT';
+  $('srcTxt').style.color = emptyDB ? 'var(--gold)' : '';
+  $('tagTxt').textContent = 'GERENCIA DE PROYECTOS · TRANSFORMACIÓN DIGITAL · ' + (live ? 'JIRA EN VIVO' : 'JIRA '+SNAPSHOT_DATE);
+  const ppl = new Set(DATA.map(i=>i.asignado).filter(x=>x!=='Sin asignar')).size; if(ppl) $('ppl').value = ppl;
+  try{ const s=localStorage.getItem('bpstecScope'); if(s && (s==='ALL'||s==='ME'||DATA.some(i=>i.proyecto_clave===s))) scope=s; }catch(_){}
+  fillSelects(); renderTabs(); render(); renderPortfolio();
+  try{ document.fonts.ready.then(()=>render()); }catch(_){}
+}
+// ── MARCA, CONFIGURACIÓN Y EXPORTACIONES ─────────────────────────────────────
+const DEF_LOGO = document.querySelector('.brandLogo').src;
+const BRAND_DEF = {empresa:'BPSTEC', gerente:'Juan C. Concepción', cargo:'Gerencia de Proyectos', jiraUser:'Juan Concepción'};
+let BRAND = {...BRAND_DEF};
+const initials = s => String(s||'').split(/\s+/).filter(w=>/^\p{L}/u.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase() || '··';
+function applyBrand(){
+  document.querySelectorAll('.brandLogo').forEach(im => im.src = BRAND.logo || DEF_LOGO);
+  document.querySelectorAll('.bEmp').forEach(e => e.textContent = BRAND.empresa);
+  $('bGer').textContent = BRAND.gerente; $('bCar').textContent = BRAND.cargo; $('bIni').textContent = initials(BRAND.gerente);
+  PM_NAME = BRAND.jiraUser || PM_NAME;
+  document.title = `${BRAND.empresa} · Tablero de Transformación Digital y Proyectos`;
+}
+async function loadBrand(){
+  let b = null;
+  if(apiOK){ try{ const r=await fetch('api/branding',{cache:'no-store'}); if(r.ok) b=await r.json(); }catch(_){} }
+  if(!b){ try{ b=JSON.parse(localStorage.getItem('bpstecBrand')||'null'); }catch(_){} }
+  if(b && b.jiraSite){ JIRA_ROOT = 'https://' + String(b.jiraSite).replace(/^https?:\/\//,'').replace(/\/.*$/,''); JIRA = JIRA_ROOT + '/browse/'; }
+  BRAND = {...BRAND_DEF, ...(b||{})}; applyBrand();
+}
+// Modal
+const SECRET = ['PGPASSWORD','JIRA_API_TOKEN','SMTP_PASS'];
+const CFGK = ['PGHOST','PGPORT','PGDATABASE','PGUSER','PGPASSWORD','JIRA_SITE','JIRA_EMAIL','JIRA_API_TOKEN','JIRA_JQL','JIRA_EPIC_PROJECT','SMTP_HOST','SMTP_PORT','SMTP_SECURE','SMTP_USER','SMTP_PASS','MAIL_TO'];
+let pendingLogo;
+const cmsg = (m, bad) => { $('cfgMsg').textContent = m; $('cfgMsg').style.color = bad ? 'var(--red)' : 'var(--mint)'; };
+async function openCfg(){
+  pendingLogo = undefined; cmsg('');
+  $('cEmp').value = BRAND.empresa; $('cGer').value = BRAND.gerente; $('cCar').value = BRAND.cargo; $('cJU').value = BRAND.jiraUser;
+  $('cfgLogoPrev').src = BRAND.logo || DEF_LOGO; $('cfgLogo').value = '';
+  $('cfg').classList.toggle('nosrv', !apiOK);
+  if(apiOK){ try{ const r=await fetch('api/config',{cache:'no-store'}); const c=await r.json();
+    CFGK.forEach(k => { const el=$(k); if(!el) return; if(SECRET.includes(k)){ el.value=''; el.placeholder = c[k+'_SET'] ? '•••••••• (configurada; dejar en blanco para conservar)' : 'Sin configurar'; } else el.value = c[k] ?? ''; });
+  }catch(e){ cmsg('No se pudo leer la configuración del servidor.', true); } }
+  $('cfg').hidden = false; $('cEmp').focus();
+}
+const closeCfg = () => { $('cfg').hidden = true; $('btnCfg').focus(); };
+function pickGo(id){ const p = PICK[id]; if(!p) return;
+  if(id.startsWith('kpi')) return openJira(p[6], p[7], p[2]);
+  if(id.startsWith('ph')) return openJira(p, null, 'Fase ' + (+id.slice(2)+1));
+  if(id.startsWith('pil')){ if(!p.length) return tmsg('Este pilar no tiene épicas.'); const ks=p.map(e=>e.clave).join(', '); goJira(`key in (${ks}) OR parent in (${ks}) ORDER BY parent, status`); tmsg(`Abriendo en Jira: ${p.length} épicas del pilar y sus tareas`); } }
+document.addEventListener('click', e => { const el=e.target.closest('[data-pick]'); if(el) pickGo(el.dataset.pick); });
+document.addEventListener('keydown', e => { if((e.key==='Enter'||e.key===' ') && e.target.matches('[data-pick]')){ e.preventDefault(); pickGo(e.target.dataset.pick); } });
+$('btnCfg').addEventListener('click', openCfg);
+$('cfgClose').addEventListener('click', closeCfg); $('cfgCancel').addEventListener('click', closeCfg);
+$('cfg').addEventListener('click', e => { if(e.target.id==='cfg') closeCfg(); });
+document.addEventListener('keydown', e => { if(e.key==='Escape' && !$('cfg').hidden) closeCfg(); });
+$('cfgTabs').addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return;
+  $('cfgTabs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected', x===b));
+  document.querySelectorAll('.mbody section').forEach(s => s.hidden = s.dataset.p !== b.dataset.p); });
+$('cfgLogo').addEventListener('change', e => { const f=e.target.files[0]; if(!f) return;
+  if(f.size > 2*1024*1024){ cmsg('El logo supera 2 MB.', true); return; }
+  const r=new FileReader(); r.onload=()=>{ pendingLogo=r.result; $('cfgLogoPrev').src=r.result; cmsg('Logo listo: pulse «Guardar configuración».'); }; r.readAsDataURL(f); });
+$('cfgLogoReset').addEventListener('click', () => { pendingLogo=null; $('cfgLogoPrev').src=DEF_LOGO; cmsg('Se restaurará el logo original al guardar.'); });
+$('cfgSave').addEventListener('click', async () => {
+  const nb = {...BRAND, empresa:$('cEmp').value.trim()||BRAND_DEF.empresa, gerente:$('cGer').value.trim()||BRAND_DEF.gerente,
+    cargo:$('cCar').value.trim(), jiraUser:$('cJU').value.trim()||BRAND_DEF.jiraUser};
+  if(pendingLogo !== undefined) nb.logo = pendingLogo;
+  try{
+    if(apiOK){
+      let r = await fetch('api/branding',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(nb)}); if(!r.ok) throw new Error((await r.json()).error);
+      const body = {}; CFGK.forEach(k => { const el=$(k); if(!el) return; const v=el.value.trim(); if(SECRET.includes(k) && !v) return; body[k]=v; });
+      r = await fetch('api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json(); if(!r.ok) throw new Error(j.error);
+    } else { localStorage.setItem('bpstecBrand', JSON.stringify(nb)); }
+    BRAND = nb; applyBrand(); renderTabs(); render(); renderPortfolio(); cmsg('Configuración guardada.');
+  }catch(err){ cmsg('No se pudo guardar: '+err.message, true); }
+});
+document.querySelectorAll('[data-test]').forEach(b => b.addEventListener('click', async () => {
+  cmsg('Probando…'); const body={}; CFGK.forEach(k => { const el=$(k); if(el && el.value.trim()) body[k]=el.value.trim(); });
+  try{ const r=await fetch('api/config/test/'+b.dataset.test,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json();
+    cmsg(j.message || j.error, !r.ok); }catch(err){ cmsg(err.message, true); } }));
+
+// ── Exportar ────────────────────────────────────────────────────────────────
+const fileDate = () => today.toISOString().slice(0,10);
+const tmsg = m => { $('toolMsg').textContent = m; };
+function xlsxBook(which){
+  const wb = XLSX.utils.book_new(), add = (name, rows) => { const ws = XLSX.utils.json_to_sheet(rows.length?rows:[{Sin:'datos'}]);
+    const keys = Object.keys(rows[0]||{Sin:1}); ws['!cols'] = keys.map(k => ({wch: Math.min(60, Math.max(k.length, ...rows.map(r=>String(r[k]??'').length)) + 2)})); XLSX.utils.book_append_sheet(wb, ws, name); };
+  const S = sel(), n = S.length || 1, act = EPICS.filter(e=>e.abierta), done = EPICS.filter(e=>!e.abierta);
+  const tickets = () => add('Tickets', filtered().map(i => ({Clave:i.clave, Resumen:i.resumen, Estado:i.estado, 'Categoría':i.categoria, Prioridad:i.prioridad, Proyecto:PNAME[i.proyecto_clave]||i.proyecto_clave,
+     Responsable:i.asignado, Tipo:i.tipo, Creada:i.creada, Actualizada:i.actualizada, 'Días abierto':i.age, 'Días sin actualizar':i.idle, Enlace:JIRA+i.clave})));
+  const road = () => { add('Portafolio activo', act.map(e => ({Clave:e.clave, Iniciativa:nice(e.resumen), Pilar:pillarOf(e)[1], Responsable:e.asignado, 'Tareas hechas':e.hechas, 'Tareas totales':e.total,
+     'Avance %':e.total?Math.round(e.hechas/e.total*100):'', Pendientes:e.total-e.hechas, Bloqueadas:e.bloqueadas, 'Fecha objetivo':e.vence||'', 'Estado de fecha':dueInfo(e)[1]})));
+     add('Entregadas', done.map(e => ({Clave:e.clave, Iniciativa:nice(e.resumen), Pilar:pillarOf(e)[1], Responsable:e.asignado, Fecha:e.vence||''}))); };
+  const risk = () => add('Riesgos', [...$('tRisk').tBodies[0].rows].map(r => ({'#':r.cells[0].textContent, Riesgo:r.cells[1].textContent, Evidencia:r.cells[2].textContent, Nivel:r.cells[3].textContent, 'Acción propuesta':r.cells[4].textContent})));
+  if(which==='tickets'){ tickets(); return wb; } if(which==='road'){ road(); return wb; } if(which==='risk'){ risk(); return wb; }
+  add('Resumen', [...document.querySelectorAll('#kpis .kpi')].map(k => ({Indicador:k.querySelector('.l').textContent, Valor:k.querySelector('.v').textContent, Detalle:k.querySelector('.s').textContent, '%':k.querySelector('.mp')?.textContent||''})));
+  road();
+  const who = Object.entries(count(S,i=>i.asignado)).sort((a,b)=>b[1]-a[1]);
+  add('Carga por responsable', who.map(([w,v]) => ({Responsable:w, Tickets:v, '% del total':Math.round(v/n*100), Highest:S.filter(i=>i.asignado===w&&i.prioridad==='Highest').length, High:S.filter(i=>i.asignado===w&&i.prioridad==='High').length, 'Más de 90 días':S.filter(i=>i.asignado===w&&i.age>90).length})));
+  add('Estado', Object.entries(count(S,statusGroup)).map(([k,v]) => ({Estado:k, Tickets:v, '%':Math.round(v/n*100)})));
+  add('Prioridad', Object.entries(count(S,i=>i.prioridad)).map(([k,v]) => ({Prioridad:k, Tickets:v, '%':Math.round(v/n*100)})));
+  add('Proyecto', Object.entries(count(S,i=>PNAME[i.proyecto_clave]||i.proyecto_clave)).map(([k,v]) => ({Proyecto:k, Tickets:v, '%':Math.round(v/n*100)})));
+  add('Fases del plan', [...document.querySelectorAll('#phases .ph')].map(p => ({Fase:p.querySelector('.n').textContent, Nombre:p.querySelector('.t').textContent, Fechas:p.querySelector('.d').textContent, Tickets:p.querySelector('.k').textContent, '%':p.querySelector('.pp')?.textContent||''})));
+  risk(); tickets(); return wb;
+}
+function saveXlsx(which){ const wb = xlsxBook(which); XLSX.writeFile(wb, `${BRAND.empresa.replace(/\W+/g,'_')}_${which||'tablero'}_${fileDate()}.xlsx`); }
+document.addEventListener('click', e => { const b=e.target.closest('[data-x]'); if(b) saveXlsx(b.dataset.x); });
+$('btnXls').addEventListener('click', () => { saveXlsx(''); tmsg('Excel generado.'); });
+
+const pdfTxt = s => String(s??'').replace(/[≈→↗⟳⌛◎∑▦—–·]/g, c => ({'≈':'~','—':'-','–':'-','·':'-'}[c]||'')).replace(/[^\x00-\xFF]/g,'');
+async function pngOf(src){ return new Promise(res => { const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=im.naturalWidth||300; c.height=im.naturalHeight||200; c.getContext('2d').drawImage(im,0,0,c.width,c.height); res({url:c.toDataURL('image/png'), w:c.width, h:c.height}); }; im.onerror=()=>res(null); im.src=src; }); }
+async function buildPdf(){
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
+  const W=297, H=210, BG=[4,20,14], MINT=[46,232,165], TXT=[232,246,239], MUT=[143,179,163];
+  const logo = await pngOf(BRAND.logo || DEF_LOGO);
+  const page = () => { doc.setFillColor(...BG); doc.rect(0,0,W,H,'F'); doc.setDrawColor(...MINT); doc.setLineWidth(.4); doc.line(10,24,W-10,24);
+    if(logo){ const lh=14, lw=lh*logo.w/logo.h; doc.addImage(logo.url,'PNG',10,6,lw,lh); }
+    doc.setTextColor(...MINT); doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.text(pdfTxt('Tablero del Gerente de Transformación Digital y Proyectos'), 40, 12);
+    doc.setTextColor(...MUT); doc.setFont('helvetica','normal'); doc.setFontSize(8.5);
+    doc.text(pdfTxt(`${BRAND.empresa} · ${BRAND.gerente} · ${BRAND.cargo} · Vista: ${PNAME[scope]||scope}${$('oq').value?' · Filtro: '+$('oq').value:''}`), 40, 18);
+    doc.text(pdfTxt(`Generado por BPSTEC - Gerencia de Proyectos · ${today.toLocaleDateString('es-DO')}`), W-10, 12, {align:'right'}); };
+  const foot = () => { const n=doc.getNumberOfPages(); for(let p=1;p<=n;p++){ doc.setPage(p); doc.setFontSize(7.5); doc.setTextColor(...MINT);
+    doc.text(pdfTxt(`Información exclusiva y de uso confidencial de ${BRAND.empresa}. Prohibida su reproducción o distribución sin autorización.`), W/2, H-6, {align:'center'});
+    doc.setTextColor(...MUT); doc.text(`Página ${p} de ${n}`, W-10, H-6, {align:'right'}); doc.text(today.toLocaleDateString('es-DO'), 10, H-6); } };
+  // Página 1: indicadores y portafolio
+  page(); doc.setTextColor(...TXT); doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.text(pdfTxt($('headline').textContent), 10, 34, {maxWidth:W-20});
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(...MUT); doc.text(pdfTxt($('sub').textContent), 10, 41, {maxWidth:W-20});
+  const kp = [...document.querySelectorAll('#kpis .kpi')]; const kw=(W-20-6*4)/7;
+  kp.forEach((k,j) => { const x=10+j*(kw+4), y=50; doc.setFillColor(10,34,25); doc.setDrawColor(24,67,47); doc.roundedRect(x,y,kw,26,2,2,'FD');
+    doc.setFontSize(6.5); doc.setTextColor(...MUT); doc.text(pdfTxt(k.querySelector('.l').textContent.toUpperCase()), x+3, y+5, {maxWidth:kw-5});
+    doc.setFontSize(17); doc.setTextColor(...MINT); doc.setFont('helvetica','bold'); doc.text(pdfTxt(k.querySelector('.v').textContent), x+3, y+15);
+    doc.setFont('helvetica','normal'); doc.setFontSize(6.5); doc.setTextColor(...TXT); doc.text(pdfTxt(k.querySelector('.mp')?.textContent || k.querySelector('.s').textContent), x+3, y+22, {maxWidth:kw-5}); });
+  const act = EPICS.filter(e=>e.abierta);
+  doc.autoTable({ startY:82, margin:{left:10,right:10,top:28,bottom:12}, theme:'grid',
+    head:[['Iniciativa','Pilar','Responsable','Avance','Tareas','Fecha objetivo']],
+    body: act.map(e => [pdfTxt(nice(e.resumen)), pdfTxt(pillarOf(e)[1]), pdfTxt(e.asignado), e.total?`${Math.round(e.hechas/e.total*100)}%`:'Sin desglosar', `${e.hechas}/${e.total}`, pdfTxt(dueInfo(e)[1])]),
+    styles:{fontSize:7.5, textColor:TXT, fillColor:[10,34,25], lineColor:[24,67,47], cellPadding:1.6}, headStyles:{fillColor:[14,98,68], textColor:[255,255,255]},
+    alternateRowStyles:{fillColor:[15,46,34]}, willDrawPage:d=>{ if(d.pageNumber>1) page(); } });
+  // Gráficas: 2 por página
+  const charts = [['chEstado','Estado de los tickets'],['chPrio','Prioridad'],['chProj','Distribución por proyecto y prioridad'],['chLoad','Carga por responsable'],['chTrend','Entrada mensual de tickets aún abiertos'],['chAge','Antigüedad']];
+  charts.forEach(([id,title],j) => { if(j%2===0){ doc.addPage(); page(); }
+    const cv=$(id); if(!cv) return; const x = j%2===0 ? 10 : W/2+3, w = W/2-13, maxH = H-50; let h = w*cv.height/cv.width, ww=w; if(h>maxH){ h=maxH; ww=h*cv.width/cv.height; }
+    doc.setFontSize(10); doc.setTextColor(...MINT); doc.setFont('helvetica','bold'); doc.text(pdfTxt(title.toUpperCase()), x, 33);
+    const tmp=document.createElement('canvas'); tmp.width=cv.width; tmp.height=cv.height; const g=tmp.getContext('2d'); g.fillStyle='#04140e'; g.fillRect(0,0,tmp.width,tmp.height); g.drawImage(cv,0,0);
+    doc.addImage(tmp.toDataURL('image/jpeg',0.9), 'JPEG', x, 37, ww, h); });
+  // Riesgos
+  doc.addPage(); page();
+  doc.autoTable({ startY:30, margin:{left:10,right:10,top:28,bottom:12}, theme:'grid', head:[['#','Riesgo','Evidencia actual','Nivel','Acción propuesta']],
+    body:[...$('tRisk').tBodies[0].rows].map(r => [...r.cells].map(c=>pdfTxt(c.textContent))),
+    styles:{fontSize:8, textColor:TXT, fillColor:[10,34,25], lineColor:[24,67,47]}, headStyles:{fillColor:[14,98,68], textColor:[255,255,255]}, alternateRowStyles:{fillColor:[15,46,34]}, willDrawPage:d=>{ if(d.pageNumber>1) page(); } });
+  foot(); return doc;
+}
+$('btnPdf').addEventListener('click', async () => { const b=$('btnPdf'); b.disabled=true; tmsg('Generando PDF…');
+  try{ const d=await buildPdf(); d.save(`${BRAND.empresa.replace(/\W+/g,'_')}_graficas_${fileDate()}.pdf`); tmsg('PDF generado.'); }catch(err){ tmsg('No se pudo generar el PDF: '+err.message); } b.disabled=false; });
+$('btnMail').addEventListener('click', async () => { const b=$('btnMail'); b.disabled=true; tmsg('Preparando y enviando el informe…');
+  try{ const d=await buildPdf(); const pdf=d.output('datauristring').split(',')[1]; const xlsx=XLSX.write(xlsxBook(''),{type:'base64',bookType:'xlsx'});
+    const r=await fetch('api/send-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pdf, xlsx, empresa:BRAND.empresa, gerente:BRAND.gerente,
+      resumen:$('headline').textContent+'. '+$('sub').textContent, operacion:$('opsHead').textContent, fecha:fileDate()})});
+    const j=await r.json(); if(!r.ok) throw new Error(j.error); tmsg(j.message); }catch(err){ tmsg('No se pudo enviar: '+err.message); } b.disabled=false; });
+
+const ds = today.toLocaleDateString('es-DO',{day:'2-digit',month:'2-digit',year:'numeric'});
+$('genDate').textContent = `Generado: ${ds} · Fuente: Jira`; $('fDate').textContent = 'Fecha: ' + ds;
+load();
+}
+</script>
+</body>
+</html>

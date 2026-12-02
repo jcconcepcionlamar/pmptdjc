@@ -1,0 +1,26 @@
+# BPSTEC Command Center en el VPS: PostgreSQL + aplicación. Caddy (fuera) publica HTTPS.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bpstec_command_center
+      POSTGRES_USER: bpstec
+      POSTGRES_PASSWORD: ${PGPASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment: { PGHOST: db, PGUSER: bpstec, HOST: 0.0.0.0 }
+    depends_on: [db]
+    ports: ["127.0.0.1:3080:3080"]   # solo local; Caddy lo publica con HTTPS
+    volumes: [appdata:/app/data]
+  sync:  # sincroniza Jira cada hora
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment: { PGHOST: db, PGUSER: bpstec }
+    depends_on: [app]
+    command: sh -c "while true; do node sync-jira.js; sleep 3600; done"
+volumes: { pgdata: {}, appdata: {} }
