@@ -141,3 +141,25 @@ INSERT INTO empresa (id, nombre) VALUES (1, 'Business Processing Systems & Techn
 ALTER TABLE empresa ALTER COLUMN telefono TYPE VARCHAR(60), ALTER COLUMN contacto_telefono TYPE VARCHAR(60);
 UPDATE empresa SET direccion = 'Plaza Aspen, La Vega, Rep. Dom.' WHERE id = 1 AND direccion IS NULL;
 UPDATE empresa SET telefono = '(809) 735-6708 · (829) 745-4777' WHERE id = 1 AND telefono IS NULL;
+
+-- ── Evaluación de desempeño (solo lectura de Jira; resultados provisionales sujetos a revisión humana) ──
+CREATE TABLE IF NOT EXISTS des_empleados (
+  id SERIAL PRIMARY KEY, jira_id VARCHAR(80) UNIQUE NOT NULL, nombre VARCHAR(120) NOT NULL,
+  rol VARCHAR(40), equipo VARCHAR(80), lider VARCHAR(120), jornada_h NUMERIC(4,2) NOT NULL DEFAULT 8,
+  elegible BOOLEAN NOT NULL DEFAULT FALSE, motivo_exclusion VARCHAR(200), activo BOOLEAN NOT NULL DEFAULT TRUE);
+CREATE TABLE IF NOT EXISTS des_feriados (fecha DATE PRIMARY KEY, descripcion VARCHAR(120) NOT NULL, activo BOOLEAN NOT NULL DEFAULT TRUE);
+CREATE TABLE IF NOT EXISTS des_ausencias (
+  id SERIAL PRIMARY KEY, empleado_id INT NOT NULL REFERENCES des_empleados(id), desde DATE NOT NULL, hasta DATE NOT NULL,
+  motivo VARCHAR(120) NOT NULL, activo BOOLEAN NOT NULL DEFAULT TRUE);
+CREATE TABLE IF NOT EXISTS des_extracciones (
+  id SERIAL PRIMARY KEY, desde DATE NOT NULL, hasta DATE NOT NULL, inicio TIMESTAMPTZ NOT NULL DEFAULT now(), fin TIMESTAMPTZ,
+  estado VARCHAR(20) NOT NULL DEFAULT 'en_curso', tickets INT, worklogs INT, notas TEXT, por VARCHAR(160));
+CREATE TABLE IF NOT EXISTS des_tickets (
+  extraccion INT NOT NULL REFERENCES des_extracciones(id) ON DELETE CASCADE, clave VARCHAR(30) NOT NULL,
+  proyecto VARCHAR(120), tipo VARCHAR(60), prioridad VARCHAR(40), estado VARCHAR(80), asignado_id VARCHAR(80),
+  creada TIMESTAMPTZ, resuelta TIMESTAMPTZ, vence DATE, puntos NUMERIC, con_descripcion BOOLEAN,
+  PRIMARY KEY (extraccion, clave));
+CREATE TABLE IF NOT EXISTS des_worklogs (
+  extraccion INT NOT NULL REFERENCES des_extracciones(id) ON DELETE CASCADE, id VARCHAR(40) NOT NULL, clave VARCHAR(30) NOT NULL,
+  autor_id VARCHAR(80), inicio TIMESTAMPTZ NOT NULL, creado TIMESTAMPTZ NOT NULL, segundos INT NOT NULL,
+  PRIMARY KEY (extraccion, id));

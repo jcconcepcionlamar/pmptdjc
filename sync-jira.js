@@ -133,7 +133,7 @@ async function testJira(over = {}) {
   return (await r.json()).displayName;
 }
 
-module.exports = { db, resetPool, syncJira, syncPortfolio, testJira };
+module.exports = { db, resetPool, syncJira, syncPortfolio, testJira, fetchJira };
 
 if (require.main === module) {
   (async () => { const n = await syncJira(); const e = await syncPortfolio(); return [n, e]; })()

@@ -14,7 +14,7 @@ const path = require('path');
 const express = require('express');
 const { Client } = require('pg');
 const nodemailer = require('nodemailer');
-const { db, resetPool, syncJira, syncPortfolio, testJira } = require('./sync-jira');
+const { db, resetPool, syncJira, syncPortfolio, testJira, fetchJira } = require('./sync-jira');
 
 const bpm = require('./bpm');
 const app = express();
@@ -36,6 +36,7 @@ app.use((req, res, next) => {
   res.status(401).end();
 });
 app.use(B.router);
+app.use(require('./desempeno')({ db, requireRole: B.requireRole, fetchJira }));
 app.use(express.static(path.join(__dirname, 'public')));
 // Librerías del tablero servidas desde node_modules (sin CDN)
 for (const p of ['chart.js', 'chartjs-plugin-datalabels', 'jspdf', 'jspdf-autotable', 'xlsx']) app.use(`/vendor/${p}/dist`, express.static(path.join(__dirname, 'node_modules', p, 'dist')));

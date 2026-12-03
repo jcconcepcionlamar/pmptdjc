@@ -1,0 +1,135 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gestión de Proyectos Inteligente · Desempeño</title><link rel="stylesheet" href="bpstec.css">
+<style>
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}.tabs button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;color:var(--dark)}
+.tabs button[aria-selected=true]{background:var(--dark);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi b{display:block;font-size:22px;color:#008888}.kpi small{color:var(--muted);font-size:11px}
+.ok{color:#5FA037}.warn{color:#c0661a}.bad{color:#C2402A}.na{color:var(--muted)}
+tr.inac{opacity:.5}.acts{display:flex;gap:6px;flex-wrap:wrap}.acts .btn{padding:6px 10px;font-size:12px}
+.aviso{border:1px dashed #d9b48a;background:#fff8ef;color:#8a4a10;border-radius:10px;padding:8px 12px;font-size:12px;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:7px;border-bottom:1px solid var(--line)}td.n,th.n{text-align:right}
+#rep{display:none}.rep-h{background:#008888;color:#fff;display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:10px 10px 0 0}
+.rep-h .lg{background:#fff;border-radius:8px;padding:5px 8px}.rep-h img{height:30px;display:block}.rep-h h2{margin:0;font-size:18px;color:#fff}.rep-h .r{margin-left:auto;text-align:right;font-size:11px}
+.score{font-size:40px;font-weight:800;color:#008888}
+.pie{font-size:10px;color:var(--muted);text-align:center;border-top:1px solid var(--line);padding-top:6px;margin-top:12px}
+@media print{body>*:not(#rep){display:none!important}#rep{display:block!important}body{background:#fff!important}canvas{display:none!important}.card{box-shadow:none;border:0}.salto{page-break-before:always}}
+</style></head><body>
+<div class="top"><span class="lg"><img src="logo-bpstec.png" alt="BPSTEC"></span><div><h1>Gestión de Proyectos Inteligente · Desempeño</h1><small>Confidencial · Uso interno gerencial</small></div>
+<span class="sp"></span><a href="/">Tablero</a><a href="cotizaciones.html">Cotizaciones</a><button class="lnk" id="salir">Salir</button></div><div class="band"></div>
+<main>
+<div class="aviso">Resultados provisionales para la mejora continua: requieren revisión del líder y del colaborador, no son un ranking y no deben usarse como único fundamento de decisiones laborales. Jira se consulta solo en lectura.</div>
+<div class="tabs" role="tablist"><button data-v="res" aria-selected="true">📊 Resultados</button><button data-v="emp">👥 Colaboradores</button><button data-v="cal">📅 Calendario</button><button data-v="ext">⟳ Extracción y metodología</button></div>
+
+<section id="v-res"><div class="card"><div class="grid"><div><label for="selExt">Período extraído</label><select id="selExt"></select></div>
+ <div style="align-self:end" class="acts"><button class="btn sec" id="csv">⬇ Datos CSV</button><button class="btn sec" id="cons">🖨 Consolidado PDF</button></div></div>
+ <div id="manif" class="kpis"></div><p class="msg" id="rmsg"></p>
+ <div style="overflow-x:auto"><table id="tRes"></table></div></div>
+ <div class="card"><h3>Consolidado por equipo</h3><div style="overflow-x:auto"><table id="tEq"></table></div></div></section>
+
+<section id="v-emp" hidden><div class="card"><p class="msg">Los colaboradores aparecen al extraer de Jira. Confirme rol, equipo, líder y elegibilidad; excluya al Consejo de Dirección, bots, clientes y cuentas de servicio indicando el motivo.</p>
+ <div style="overflow-x:auto"><table id="tEmp"></table></div></div>
+ <div class="card" id="fEmpC" hidden><h3>Editar colaborador</h3><form id="fEmp"><input type="hidden" id="eId"><div class="grid">
+  <div><label for="eNom">Nombre *</label><input id="eNom" required></div>
+  <div><label for="eRol">Rol</label><select id="eRol"><option value="">—</option><option>Desarrollo</option><option>Soporte</option><option>Análisis funcional</option><option>QA</option><option>Implementación</option><option>Infraestructura</option><option>Líder</option><option>Gerencia de proyectos</option></select></div>
+  <div><label for="eEq">Equipo</label><input id="eEq"></div><div><label for="eLid">Líder</label><input id="eLid"></div>
+  <div><label for="eJor">Jornada (horas/día)</label><input id="eJor" type="number" min="1" max="12" step="0.5" value="8"></div>
+  <div><label for="eEle">Elegible</label><select id="eEle"><option value="0">No / pendiente</option><option value="1">Sí, evaluar</option></select></div>
+  <div><label for="eMot">Motivo de exclusión</label><input id="eMot" placeholder="Consejo de Dirección, bot, cliente…"></div></div>
+  <p class="acts"><button class="btn">Guardar</button><button type="button" class="btn sec" id="eCan">Cancelar</button></p><p class="msg" id="emsg"></p></form></div></section>
+
+<section id="v-cal" hidden><div class="grid">
+ <div class="card"><h3>Feriados</h3><form id="fFer" class="acts"><input id="ferF" type="date" required style="width:auto"><input id="ferD" placeholder="Descripción" required style="flex:1"><button class="btn">Guardar</button></form><table id="tFer"></table></div>
+ <div class="card"><h3>Ausencias aprobadas</h3><form id="fAus"><input type="hidden" id="ausId"><div class="grid"><div><label for="ausE">Colaborador</label><select id="ausE" required></select></div>
+  <div><label for="ausD">Desde</label><input id="ausD" type="date" required></div><div><label for="ausH">Hasta</label><input id="ausH" type="date" required></div><div><label for="ausM">Motivo</label><input id="ausM" required placeholder="Vacaciones, permiso…"></div></div>
+  <p class="acts"><button class="btn">Guardar</button></p></form><table id="tAus"></table></div></div><p class="msg" id="cmsg"></p></section>
+
+<section id="v-ext" hidden><div class="card"><h3>Nueva extracción</h3><form id="fExt" class="grid"><div><label for="xD">Desde</label><input id="xD" type="date" value="2026-09-01" required></div>
+ <div><label for="xH">Hasta (inclusive)</label><input id="xH" type="date" value="2026-11-30" required></div><div style="align-self:end"><button class="btn">⟳ Extraer de Jira</button></div></form><p class="msg" id="xmsg"></p>
+ <table id="tExt"></table></div>
+ <div class="card"><h3>Cómo se calcula</h3><ul style="font-size:13px;line-height:1.7">
+ <li><b>Registro de tiempo (15%)</b>: cobertura de horas (meta 95%), días con registro (100%) y oportunidad en 24 h (95%).</li>
+ <li><b>Plazos (15%)</b>: tickets resueltos antes de su fecha de vencimiento ÷ tickets con fecha (meta 90%).</li>
+ <li><b>Productividad y cumplimiento (20%)</b>: resueltos ÷ (resueltos + vencidos sin resolver al corte) (meta 90%).</li>
+ <li><b>Documentación (15%)</b>: tickets resueltos con descripción útil (indicador parcial; la rúbrica 0-1-2 la completa el líder).</li>
+ <li><b>Valor (20%), calidad y retrabajo (10%), comunicación (5%)</b>: no se calculan automáticamente; requieren evidencia validada.</li>
+ <li>Puntuación = Σ(peso × nota) ÷ pesos evaluables. Si se evaluó menos del 50% del modelo no se emite puntuación global. Denominador 0 = no aplica.</li>
+ <li>Story Points: configure <code>JIRA_SP_FIELD</code> en el archivo de configuración; sin él figuran como no estimados.</li></ul></div></section>
+</main>
+
+<div id="rep"></div>
+<footer style="text-align:center;font-size:11px;color:#b9d3ff;padding:14px">BPSTEC · Tu mejor aliado! · Confidencial</footer>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(u,b){const r=await fetch(u,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(r.status===401)location.href='/login.html?r=/desempeno.html';if(!r.ok)throw new Error(j.error||'Error '+r.status);return j}
+async function put(u,b){const r=await fetch(u,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Error');return j}
+const fmt=(v,s='')=>v==null?'<span class="na">N/D</span>':v+s;
+const sem=(v,m)=>v==null?'na':v>=m?'ok':v>=m*.8?'warn':'bad';
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='v-'+b.dataset.v);({emp:cargarEmp,cal:cargarCal,ext:cargarExt,res:cargarRes})[b.dataset.v]()});
+$('salir').onclick=()=>fetch('api/auth/salir',{method:'POST'}).then(()=>location.href='/login.html');
+
+let EMP=[],RES=null,EMPRESA={};
+fetch('api/empresa').then(r=>r.json()).then(e=>EMPRESA=e).catch(()=>{});
+
+async function cargarEmp(){try{EMP=await api('api/desempeno/empleados');$('tEmp').innerHTML='<tr><th>Nombre</th><th>Rol</th><th>Equipo</th><th>Líder</th><th>Elegible</th><th></th></tr>'+EMP.map(e=>`<tr class="${e.activo?'':'inac'}"><td>${esc(e.nombre)}</td><td>${esc(e.rol||'—')}</td><td>${esc(e.equipo||'—')}</td><td>${esc(e.lider||'—')}</td>
+ <td>${e.elegible?'<span class="ok">Sí</span>':e.motivo_exclusion?'Excluido: '+esc(e.motivo_exclusion):'<span class="warn">Pendiente de validar</span>'}</td>
+ <td class="acts"><button class="btn sec" data-ed="${e.id}">Editar</button><button class="btn sec" data-in="${e.id}">${e.activo?'Inactivar':'Activar'}</button></td></tr>`).join('')||'<tr><td>Aún no hay colaboradores: ejecute una extracción.</td></tr>';
+ $('tEmp').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{const e=EMP.find(x=>x.id==b.dataset.ed);$('fEmpC').hidden=false;$('eId').value=e.id;$('eNom').value=e.nombre;$('eRol').value=e.rol||'';$('eEq').value=e.equipo||'';$('eLid').value=e.lider||'';$('eJor').value=e.jornada_h;$('eEle').value=e.elegible?1:0;$('eMot').value=e.motivo_exclusion||'';$('fEmpC').scrollIntoView()});
+ $('tEmp').querySelectorAll('[data-in]').forEach(b=>b.onclick=()=>api(`api/desempeno/empleados/${b.dataset.in}/inactivar`,{}).then(cargarEmp))}catch(x){$('tEmp').innerHTML=`<tr><td class="bad">${esc(x.message)}</td></tr>`}}
+$('eCan').onclick=()=>$('fEmpC').hidden=true;
+$('fEmp').onsubmit=async e=>{e.preventDefault();try{await put('api/desempeno/empleados/'+$('eId').value,{nombre:$('eNom').value,rol:$('eRol').value,equipo:$('eEq').value,lider:$('eLid').value,jornada_h:$('eJor').value,elegible:$('eEle').value==='1',motivo_exclusion:$('eMot').value});$('fEmpC').hidden=true;cargarEmp()}catch(x){$('emsg').className='msg err';$('emsg').textContent=x.message}};
+
+async function cargarCal(){try{const [f,a]=await Promise.all([api('api/desempeno/feriados'),api('api/desempeno/ausencias')]);if(!EMP.length)EMP=await api('api/desempeno/empleados');
+ $('ausE').innerHTML=EMP.filter(e=>e.activo).map(e=>`<option value="${e.id}">${esc(e.nombre)}</option>`).join('');
+ $('tFer').innerHTML=f.map(x=>`<tr class="${x.activo?'':'inac'}"><td>${x.fecha}</td><td>${esc(x.descripcion)}</td><td class="acts"><button class="btn sec" data-fe="${x.fecha}" data-fd="${esc(x.descripcion)}">Editar</button><button class="btn sec" data-fi="${x.fecha}">${x.activo?'Inactivar':'Activar'}</button></td></tr>`).join('');
+ $('tAus').innerHTML=a.map(x=>`<tr class="${x.activo?'':'inac'}"><td>${esc(x.nombre)}</td><td>${x.desde} → ${x.hasta}</td><td>${esc(x.motivo)}</td><td class="acts"><button class="btn sec" data-ae='${esc(JSON.stringify(x))}'>Editar</button><button class="btn sec" data-ai="${x.id}">${x.activo?'Inactivar':'Activar'}</button></td></tr>`).join('');
+ document.querySelectorAll('[data-fe]').forEach(b=>b.onclick=()=>{$('ferF').value=b.dataset.fe;$('ferD').value=b.dataset.fd});
+ document.querySelectorAll('[data-fi]').forEach(b=>b.onclick=()=>api(`api/desempeno/feriados/${b.dataset.fi}/inactivar`,{}).then(cargarCal));
+ document.querySelectorAll('[data-ae]').forEach(b=>b.onclick=()=>{const x=JSON.parse(b.dataset.ae);$('ausId').value=x.id;$('ausE').value=x.empleado_id;$('ausD').value=x.desde;$('ausH').value=x.hasta;$('ausM').value=x.motivo});
+ document.querySelectorAll('[data-ai]').forEach(b=>b.onclick=()=>api(`api/desempeno/ausencias/${b.dataset.ai}/inactivar`,{}).then(cargarCal))}catch(x){$('cmsg').className='msg err';$('cmsg').textContent=x.message}}
+$('fFer').onsubmit=async e=>{e.preventDefault();try{await api('api/desempeno/feriados',{fecha:$('ferF').value,descripcion:$('ferD').value});e.target.reset();cargarCal()}catch(x){$('cmsg').className='msg err';$('cmsg').textContent=x.message}};
+$('fAus').onsubmit=async e=>{e.preventDefault();try{await api('api/desempeno/ausencias',{id:$('ausId').value||undefined,empleado_id:$('ausE').value,desde:$('ausD').value,hasta:$('ausH').value,motivo:$('ausM').value});e.target.reset();$('ausId').value='';cargarCal()}catch(x){$('cmsg').className='msg err';$('cmsg').textContent=x.message}};
+
+let poll;
+async function cargarExt(){const l=await api('api/desempeno/extracciones');$('tExt').innerHTML='<tr><th>#</th><th>Período</th><th>Estado</th><th class="n">Tickets</th><th class="n">Registros de tiempo</th><th>Notas</th></tr>'+l.map(x=>`<tr><td>${x.id}</td><td>${x.desde} → ${x.hasta}</td><td class="${x.estado==='completa'?'ok':x.estado==='error'?'bad':'warn'}">${x.estado}</td><td class="n">${x.tickets??''}</td><td class="n">${x.worklogs??''}</td><td style="font-size:12px">${esc(x.notas||'')}</td></tr>`).join('');
+ clearTimeout(poll);if(l.some(x=>x.estado==='en_curso'))poll=setTimeout(cargarExt,5000);return l}
+$('fExt').onsubmit=async e=>{e.preventDefault();try{await api('api/desempeno/extraer',{desde:$('xD').value,hasta:$('xH').value});$('xmsg').className='msg ok';$('xmsg').textContent='Extracción iniciada; puede tardar unos minutos.';cargarExt()}catch(x){$('xmsg').className='msg err';$('xmsg').textContent=x.message}};
+
+async function cargarRes(){try{const l=(await api('api/desempeno/extracciones')).filter(x=>x.estado==='completa');
+ if(!l.length){$('rmsg').textContent='No hay extracciones completas. Vaya a "Extracción y metodología".';return}
+ const cur=$('selExt').value;$('selExt').innerHTML=l.map(x=>`<option value="${x.id}">#${x.id} · ${x.desde} → ${x.hasta}</option>`).join('');if(cur&&l.some(x=>x.id==cur))$('selExt').value=cur;
+ RES=await api('api/desempeno/resultados/'+$('selExt').value);const m=RES.manifiesto;
+ $('manif').innerHTML=[['Colaboradores',m.colaboradores],['Evaluados',m.elegibles],['Excluidos',m.excluidos],['Pendientes de validar',m.pendientes_validacion],['Tickets extraídos',RES.extraccion.tickets],['Registros de tiempo',RES.extraccion.worklogs]].map(([a,b])=>`<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join('');
+ $('rmsg').textContent=m.pendientes_validacion?`Hay ${m.pendientes_validacion} colaborador(es) pendientes de validar en la pestaña Colaboradores.`:'';
+ $('tRes').innerHTML='<tr><th>Colaborador</th><th>Rol</th><th class="n">Resueltos</th><th class="n">Horas</th><th class="n">Cobertura</th><th class="n">Plazos</th><th class="n">Puntuación</th><th></th></tr>'+RES.evaluaciones.map((e,i)=>{const k=e.kpis;return `<tr><td>${esc(e.empleado.nombre)}</td><td>${esc(e.empleado.rol||'')}</td><td class="n">${k.resueltos}</td><td class="n">${k.horas}</td><td class="n ${sem(k.cobertura,95)}">${fmt(k.cobertura,'%')}</td><td class="n ${sem(k.plazos,90)}">${fmt(k.plazos,'%')}</td><td class="n">${e.puntuacion==null?'<span class="na">No emitida</span>':e.puntuacion+' · '+e.interpretacion}</td><td><button class="btn sec" data-pdf="${i}">🖨 PDF individual</button></td></tr>`}).join('');
+ $('tRes').querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>imprimir(individual(RES.evaluaciones[b.dataset.pdf])));
+ $('tEq').innerHTML='<tr><th>Equipo</th><th class="n">Personas</th><th class="n">Resueltos</th><th class="n">Horas</th><th class="n">Cobertura</th><th class="n">Plazos</th><th class="n">Vencidos al corte</th></tr>'+Object.entries(RES.equipos).map(([n,g])=>`<tr><td>${esc(n)}</td><td class="n">${g.personas}</td><td class="n">${g.resueltos}</td><td class="n">${g.horas}</td><td class="n">${fmt(g.cobertura,'%')}</td><td class="n">${fmt(g.plazos,'%')}</td><td class="n">${g.vencidos}</td></tr>`).join('');
+}catch(x){$('rmsg').className='msg err';$('rmsg').textContent=x.message}}
+$('selExt').onchange=cargarRes;
+
+const enc=(t,sub)=>`<div class="rep-h"><span class="lg"><img src="${EMPRESA.logo||'logo-bpstec.png'}" alt="BPSTEC"></span><div><h2>${esc(t)}</h2><div style="font-size:12px">${esc(sub)}</div></div><div class="r">Período ${RES.extraccion.desde} → ${RES.extraccion.hasta}<br>Generado ${new Date().toLocaleDateString('es-DO')}<br><b>CONFIDENCIAL</b></div></div>`;
+const pie=`<div class="pie">BPSTEC · Tu mejor aliado! · Confidencial · ${esc([EMPRESA.direccion,EMPRESA.telefono].filter(Boolean).join(' · '))} · Generado ${new Date().toLocaleString('es-DO')}</div>`;
+const DIM={productividad:'Productividad y cumplimiento',valor:'Complejidad, valor y aporte',registro:'Disciplina de registro de tiempo',documentacion:'Calidad documental',plazos:'Plazos y SLA',calidad:'Calidad de entregas y retrabajo',comunicacion:'Seguimiento y comunicación'};
+function individual(e){const k=e.kpis,emp=e.empleado,site=(EMPRESA.jira_site||'');
+ const cards=[['Asignados',k.asignados],['Resueltos',k.resueltos],['Tickets con registro',k.trabajados],['Horas',`${k.horas} / ${k.horas_esperadas}`],['Cobertura de horas',fmt(k.cobertura,'%'),sem(k.cobertura,95)],['Días con registro',fmt(k.disciplina,'%'),sem(k.disciplina,100)],['Registro oportuno',fmt(k.oportunidad,'%'),sem(k.oportunidad,95)],['A tiempo',fmt(k.plazos,'%'),sem(k.plazos,90)],['Cumplimiento',fmt(k.cumplimiento,'%'),sem(k.cumplimiento,90)],['Documentación',fmt(k.documentacion,'%'),sem(k.documentacion,95)],['Story Points',k.cobertura_estimacion==null||k.cobertura_estimacion===0?'No estimado':k.puntos],['Lead time (mediana)',fmt(k.lead_mediana,' días')]];
+ return `<div class="card">${enc('Evaluación de desempeño',`${emp.nombre} · ${emp.rol||'Rol por confirmar'} · Líder: ${emp.lider||'por confirmar'}`)}
+ <div style="display:flex;gap:20px;align-items:center;margin:14px 0"><div class="score">${e.puntuacion??'—'}</div><div><b>${e.puntuacion==null?'Puntuación no emitida: evidencia insuficiente':esc(e.interpretacion)+' (provisional)'}</b><br><small>Modelo evaluado: ${e.cobertura_pesos}% de los pesos. Sujeto a calibración con el líder y revisión del colaborador.</small></div></div>
+ <div class="kpis">${cards.map(([a,b,c])=>`<div class="kpi"><small>${a}</small><b class="${c||''}">${b}</b></div>`).join('')}</div>
+ <div class="grid"><div><h3>Fortalezas</h3><ul>${e.fortalezas.map(x=>`<li>${esc(x)}</li>`).join('')||'<li>Por documentar con el líder.</li>'}</ul></div><div><h3>Alertas</h3><ul>${e.alertas.map(x=>`<li>${esc(x)}</li>`).join('')||'<li>Sin alertas automáticas.</li>'}</ul></div></div>
+ <h3 class="salto">Productividad y disciplina por mes</h3><table><tr><th>Mes</th><th class="n">Resueltos</th><th class="n">Horas registradas</th></tr>${Object.entries(k.meses).sort().map(([m,v])=>`<tr><td>${m}</td><td class="n">${v.resueltos}</td><td class="n">${v.horas}</td></tr>`).join('')||'<tr><td colspan="3">Sin actividad registrada.</td></tr>'}</table>
+ <p style="font-size:12px">Días laborables: ${k.dias_laborables} (sin feriados ni ausencias aprobadas) · Cierre diario: ${fmt(k.cierre_diario)} · semanal: ${fmt(k.cierre_semanal)} · Pendientes al corte: ${k.pendientes_corte} · Lead time promedio: ${fmt(k.lead_promedio,' días')}</p>
+ ${k.vencidos.length?`<p style="font-size:12px"><b>Vencidos al corte:</b> ${k.vencidos.map(v=>site?`<a href="https://${esc(site)}/browse/${esc(v.clave)}">${esc(v.clave)}</a> (${v.vence})`:`${esc(v.clave)} (${v.vence})`).join(', ')}</p>`:''}
+ <h3>Resultados por dimensión</h3><table><tr><th>Dimensión</th><th class="n">Peso</th><th class="n">Nota</th></tr>${Object.entries(DIM).map(([d,n])=>`<tr><td>${n}</td><td class="n">${RES.pesos[d]}%</td><td class="n">${e.dimensiones[d]==null?'<span class="na">Requiere evidencia / revisión humana</span>':e.dimensiones[d]}</td></tr>`).join('')}</table>
+ <h3>Plan individual 30 / 60 / 90 días</h3><table><tr><th style="width:90px">Horizonte</th><th>Acción acordada, meta, responsable y fecha</th></tr>${['30 días','60 días','90 días'].map(h=>`<tr><td>${h}</td><td style="height:44px"></td></tr>`).join('')}</table>
+ <p style="font-size:12px;margin-top:14px">Comentarios del colaborador: ______________________________________________</p>
+ <p style="font-size:12px">Firma líder: ____________________ &nbsp; Firma colaborador: ____________________ &nbsp; Fecha: __________</p>${pie}</div>`}
+function consolidado(){const m=RES.manifiesto;return `<div class="card">${enc('Informe consolidado de desempeño','Agregados por equipo · sin ranking individual')}
+ <div class="kpis">${[['Colaboradores',m.colaboradores],['Evaluados',m.elegibles],['Excluidos',m.excluidos],['Pendientes de validar',m.pendientes_validacion],['Tickets',RES.extraccion.tickets],['Registros de tiempo',RES.extraccion.worklogs]].map(([a,b])=>`<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join('')}</div>
+ <table>${$('tEq').innerHTML}</table><h3>Limitaciones de los datos</h3><p style="font-size:12px">${esc(RES.extraccion.notas||'')}</p>${pie}</div>`}
+function imprimir(html){$('rep').innerHTML=html;setTimeout(()=>window.print(),300)}
+$('cons').onclick=()=>RES&&imprimir(consolidado());
+$('csv').onclick=()=>{if(!RES)return;const cols=['nombre','rol','equipo','lider','dias_laborables','asignados','resueltos','trabajados','pendientes_corte','vencidos_abiertos','horas','horas_esperadas','cobertura','disciplina','oportunidad','con_fecha','a_tiempo','plazos','cumplimiento','puntos','cobertura_estimacion','documentacion','lead_mediana','puntuacion','cobertura_pesos'];
+ const q=v=>v==null?'':`"${String(v).replace(/"/g,'""')}"`;const rows=RES.evaluaciones.map(e=>({...e.empleado,...e.kpis,puntuacion:e.puntuacion,cobertura_pesos:e.cobertura_pesos}));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+[cols.join(','),...rows.map(r=>cols.map(c=>q(r[c])).join(','))].join('\n')],{type:'text/csv'}));a.download=`BPSTEC_Desempeno_${RES.extraccion.desde}_${RES.extraccion.hasta}.csv`;a.click()};
+cargarRes();
+</script><script src="fondo.js"></script></body></html>
