@@ -37,7 +37,7 @@ app.use((req, res, next) => {
 });
 app.use(B.router);
 app.use(require('./desempeno')({ db, requireRole: B.requireRole, fetchJira }));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res, f) => { if (/\.(html|js|css)$/.test(f)) res.setHeader('Cache-Control', 'no-cache'); } })); // evita pantallas viejas en caché tras cada despliegue
 // Librerías del tablero servidas desde node_modules (sin CDN)
 for (const p of ['chart.js', 'chartjs-plugin-datalabels', 'jspdf', 'jspdf-autotable', 'xlsx']) app.use(`/vendor/${p}/dist`, express.static(path.join(__dirname, 'node_modules', p, 'dist')));
 app.use('/api', (req, res, next) => (req.user ? next() : res.status(401).json({ error: 'Inicie sesión con su correo.' })));
