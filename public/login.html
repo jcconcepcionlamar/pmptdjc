@@ -36,7 +36,14 @@ footer{text-align:center;font-size:11px;color:#c9dcdc;padding:14px;line-height:1
  <label class="fld">Clave<input id="cl" type="password" autocomplete="current-password" placeholder="Clave" required></label>
  <button class="btn" id="b">Entrar</button>
  <p class="err" id="msg" role="alert"></p>
- <p class="sub" style="text-align:center;margin-top:6px">¿Olvidaste tu clave? Pídela a la Gerencia de Proyectos.</p>
+ <p class="sub" style="text-align:center;margin-top:6px"><a href="#" id="olv">¿Olvidaste tu contraseña?</a></p>
+</form>
+<form class="card" id="fr" hidden style="margin-top:12px">
+ <div class="lg-t">Restablecer contraseña</div>
+ <p class="sub">Le enviaremos a su correo un enlace para crear una contraseña nueva.</p>
+ <label class="fld">Correo<input id="rem" type="email" autocomplete="username" placeholder="correo@empresa.com" required></label>
+ <button class="btn" id="rb">Enviar enlace</button>
+ <p class="err" id="rmsg" role="status"></p>
 </form></div></main>
 <footer id="pie">BPSTEC · Gerencia de Proyectos · Uso interno</footer>
 <script>
@@ -45,5 +52,9 @@ $('f').onsubmit=async e=>{e.preventDefault();$('msg').textContent='';$('b').disa
  try{const r=await fetch('api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('em').value,clave:$('cl').value})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Error '+r.status);
   const d=new URLSearchParams(location.search).get('r');location.href=d&&d.startsWith('/')&&!d.startsWith('//')?d:'/cotizaciones.html'}
  catch(x){$('msg').textContent=x.message}finally{$('b').disabled=false}};
+$('olv').onclick=e=>{e.preventDefault();$('fr').hidden=false;$('rem').value=$('em').value;$('rem').focus()};
+$('fr').onsubmit=async e=>{e.preventDefault();$('rb').disabled=true;$('rmsg').style.color='';
+ try{const r=await fetch('api/auth/recuperar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('rem').value})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Error '+r.status);$('rmsg').style.color='#5FA037';$('rmsg').textContent=j.message}
+ catch(x){$('rmsg').textContent=x.message}finally{$('rb').disabled=false}};
 fetch('api/empresa').then(r=>r.json()).then(e=>{if(e.logo)document.querySelectorAll('.logoEmp').forEach(i=>i.src=e.logo);if(e.nombre)$('pie').textContent=[e.nombre,e.direccion,e.telefono].filter(Boolean).join(' · ')}).catch(()=>{});
 </script><script src="fondo.js"></script></body></html>

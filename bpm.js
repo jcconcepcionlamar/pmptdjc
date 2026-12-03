@@ -111,6 +111,35 @@ module.exports = function bpm({ db, mailer }) {
     }
     fallos.delete(email); await abrirSesion(res, email); res.json({ ok: true });
   });
+  // Olvidé mi contraseña: enlace de un solo uso (60 min) al correo del usuario. La respuesta no revela si el correo existe.
+  r.post('/api/auth/recuperar', async (req, res) => {
+    const email = lower(req.body?.email);
+    if (!isEmail(email)) return res.status(400).json({ error: 'Escriba un correo válido.' });
+    if (!process.env.SMTP_HOST || !process.env.SMTP_USER) return res.status(503).json({ error: 'El envío de correos aún no está configurado. Pida a la Gerencia de Proyectos que le asigne una clave nueva.' });
+    const ok = { message: 'Si el correo está registrado, recibirá en unos minutos un enlace para crear una contraseña nueva. Revise también la carpeta de spam.' };
+    const u = (await db().query('SELECT nombre FROM usuarios WHERE email=$1 AND activo', [email])).rows[0];
+    if (!u) return res.json(ok);
+    if ((await db().query("SELECT 1 FROM clave_tokens WHERE email=$1 AND creado > now() - interval '2 minutes'", [email])).rowCount) return res.json(ok); // freno a envíos repetidos
+    const t = crypto.randomBytes(32).toString('hex');
+    await db().query('DELETE FROM clave_tokens WHERE email=$1 OR expira < now()', [email]);
+    await db().query("INSERT INTO clave_tokens (token_hash, email, expira) VALUES ($1,$2, now() + interval '60 minutes')", [sha(t), email]);
+    const link = `${appUrl()}/restablecer.html?t=${t}`;
+    const enviado = await send(email, 'Restablecer su contraseña · Gestión de Proyectos Inteligente',
+      `<p>Hola ${esc(u.nombre)}:</p><p>Recibimos una solicitud para cambiar su contraseña. Pulse el botón para crear una nueva (el enlace vence en 60 minutos y sirve una sola vez):</p>
+       <p><a href="${link}" style="background:#008888;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">Crear contraseña nueva</a></p>
+       <p style="font-size:12px;color:#5f7275">Si usted no lo solicitó, ignore este mensaje: su contraseña actual sigue funcionando.</p>`);
+    if (!enviado) return res.status(502).json({ error: 'No se pudo enviar el correo. Intente más tarde o pida ayuda a la Gerencia de Proyectos.' });
+    res.json(ok);
+  });
+  r.post('/api/auth/restablecer', async (req, res) => {
+    const nueva = String(req.body?.nueva || '');
+    if (nueva.length < 8) return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 8 caracteres.' });
+    const row = (await db().query('UPDATE clave_tokens SET usado=TRUE WHERE token_hash=$1 AND NOT usado AND expira > now() RETURNING email', [sha(req.body?.t || '')])).rows[0];
+    if (!row) return res.status(400).json({ error: 'El enlace venció o ya fue usado. Solicite uno nuevo desde la pantalla de entrada.' });
+    await db().query('UPDATE usuarios SET clave_hash=$2 WHERE email=$1', [row.email, hashClave(nueva)]);
+    await db().query('DELETE FROM sesiones WHERE email=$1', [row.email]);   // cierra sesiones abiertas con la clave anterior
+    fallos.delete(row.email); await abrirSesion(res, row.email); res.json({ ok: true });
+  });
   r.post('/api/auth/clave', requireUser, async (req, res) => {
     const u = (await db().query('SELECT clave_hash FROM usuarios WHERE email=$1', [req.user.email])).rows[0];
     if (u.clave_hash && !claveOk(req.body?.actual || '', u.clave_hash)) return res.status(400).json({ error: 'La contraseña actual no coincide.' });

@@ -163,3 +163,7 @@ CREATE TABLE IF NOT EXISTS des_worklogs (
   extraccion INT NOT NULL REFERENCES des_extracciones(id) ON DELETE CASCADE, id VARCHAR(40) NOT NULL, clave VARCHAR(30) NOT NULL,
   autor_id VARCHAR(80), inicio TIMESTAMPTZ NOT NULL, creado TIMESTAMPTZ NOT NULL, segundos INT NOT NULL,
   PRIMARY KEY (extraccion, id));
+-- Enlaces de un solo uso para restablecer la contraseña por correo
+CREATE TABLE IF NOT EXISTS clave_tokens (
+  token_hash CHAR(64) PRIMARY KEY, email VARCHAR(160) NOT NULL REFERENCES usuarios(email) ON UPDATE CASCADE ON DELETE CASCADE,
+  creado TIMESTAMPTZ NOT NULL DEFAULT now(), expira TIMESTAMPTZ NOT NULL, usado BOOLEAN NOT NULL DEFAULT FALSE);
