@@ -26,4 +26,4 @@ const m=(n,c)=>c+' '+Number(n).toLocaleString('es-DO',{minimumFractionDigits:2,m
  document.getElementById('ok').onclick=()=>go('aprobar'); document.getElementById('no').onclick=()=>go('rechazar');
 })();
 fetch('api/empresa').then(r=>r.json()).then(e=>{if(e.logo)document.querySelectorAll('img[src="logo-bpstec.png"]').forEach(i=>i.src=e.logo);const f=document.querySelector('footer');if(f&&e.nombre)f.textContent=[e.nombre,e.telefono,e.correo,e.contacto_nombre&&('Contacto: '+e.contacto_nombre+(e.contacto_telefono?' '+e.contacto_telefono:''))].filter(Boolean).join(' · ')}).catch(()=>{});
-</script></body></html>
+</script><script src="fondo.js"></script></body></html>

@@ -18,3 +18,7 @@ table{width:100%;border-collapse:collapse}th{background:var(--dark);color:#fff;t
 .msg{min-height:18px;font-size:13px;margin-top:8px}.msg.err{color:var(--red)}.msg.ok{color:var(--green)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 footer{text-align:center;color:var(--muted);font-size:11px;padding:18px}
+/* Sobre el fondo dinámico: barra superior translúcida y textos sueltos claros */
+.top{background:linear-gradient(90deg,rgba(16,62,59,.92),rgba(22,108,94,.85));backdrop-filter:blur(6px)}
+footer{color:#b9d3ff}
+.card{box-shadow:0 8px 30px rgba(0,10,40,.35)}

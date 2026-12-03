@@ -163,4 +163,4 @@ $('fcl').onsubmit=async e=>{e.preventDefault();try{await api('api/auth/clave',{a
 (async()=>{YO=await api('api/auth/yo');pinta();await cargaEmp();$('tAdmin').hidden=!['admin','gerencia'].includes(YO.rol);
  if(!['admin','gerencia','lider','direccion'].includes(YO.rol))document.querySelector('[data-v=form]').hidden=true;
  ET=await api('api/etapas');ET.forEach(e=>$('fe').add(new Option(e.nombre,e.codigo)));await cargar()})();
-</script></body></html>
+</script><script src="fondo.js"></script></body></html>

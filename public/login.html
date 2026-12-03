@@ -1,28 +1,49 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Gestión de Proyectos Inteligente · BPSTEC</title><link rel="stylesheet" href="bpstec.css">
-<style>.box{max-width:420px;margin:60px auto}.box .card{padding:26px}.box p{color:var(--muted);line-height:1.5}#paso2{display:none}</style></head><body>
-<div class="top"><span class="lg"><img src="logo-bpstec.png" alt="BPSTEC"></span><div><h1>Gestión de Proyectos Inteligente</h1><small>Proyectos · Soporte · Cotizaciones</small></div></div><div class="band"></div>
-<div class="box"><div class="card">
- <h2>Entrar</h2>
- <form id="fclave"><label for="em0">Correo</label><input id="em0" type="email" autocomplete="username" required>
-  <label for="cl" style="margin-top:10px">Contraseña</label><input id="cl" type="password" autocomplete="current-password" required>
-  <p><button class="btn" style="width:100%">Entrar</button></p>
-  <p style="color:var(--muted);font-size:12px;text-align:center">¿Olvidó su contraseña? Pídala a la Gerencia de Proyectos.</p></form>
- <form id="paso1" style="display:none"><p>Le enviaremos un código de 6 dígitos a su correo autorizado.</p>
-  <label for="em">Correo</label><input id="em" type="email" autocomplete="email" required>
-  <p><button class="btn" style="width:100%">Enviar código</button></p></form>
- <form id="paso2"><p id="info"></p>
-  <label for="cod">Código</label><input id="cod" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required>
-  <p><button class="btn" style="width:100%">Entrar</button></p><button type="button" class="btn sec" id="otro" style="width:100%">Usar otro correo</button></form>
- <div class="msg" id="msg" role="status"></div>
-</div></div>
-<footer>BPSTEC · Gerencia de Proyectos · Uso interno</footer>
+<meta name="theme-color" content="#15292B">
+<title>Gestión de Proyectos Inteligente · BPSTEC</title>
+<style>
+:root{--teal:#008888;--green:#5FA037;--orange:#F08020;--red:#C2402A;--ink:#15292B;--panel:#fff;--mut:#5f7275;--line:#e1e8e8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);font-size:14px;min-height:100vh;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}
+header{background:rgba(21,41,43,.94);color:#fff;backdrop-filter:blur(6px)}
+.hd{max-width:1280px;margin:auto;display:flex;align-items:center;gap:12px;padding:12px 18px}
+.logoimg{background:#fff;border-radius:10px;padding:5px 9px;display:inline-flex;align-items:center;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}.logoimg img{height:24px;display:block}
+.hd h1{font-size:17px;font-weight:700}.hd small{display:block;font-size:11px;opacity:.75}
+.bar4{display:flex;height:3px}.bar4 span{flex:1}
+main{flex:1;padding:16px 18px 30px}
+.login{max-width:420px;margin:40px auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:26px;box-shadow:0 12px 40px rgba(0,10,40,.35);animation:f .4s ease both}
+@keyframes f{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.lg-logo{height:42px;max-width:220px;object-fit:contain;display:block;margin:0 auto 14px}
+.lg-t{font-size:20px;font-weight:750;margin-bottom:6px}
+.sub{font-size:12px;color:var(--mut);margin:2px 0 10px;line-height:1.5}
+.fld{display:flex;flex-direction:column;gap:4px;margin:10px 0;font-size:12px;color:var(--mut)}
+.fld input{border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:14px;background:var(--panel);color:var(--ink)}
+.fld input:focus{outline:2px solid var(--teal);outline-offset:1px}
+.btn{background:var(--teal);color:#fff;border:0;border-radius:8px;padding:10px 14px;cursor:pointer;font-weight:600;width:100%;margin-top:6px}
+.btn:disabled{opacity:.6;cursor:default}
+.err{color:var(--red);font-size:13px;min-height:18px;margin-top:8px}
+footer{text-align:center;font-size:11px;color:#c9dcdc;padding:14px;line-height:1.7}
+</style></head><body>
+<header><div class="hd"><span class="logoimg"><img class="logoEmp" src="logo-bpstec.png" alt="BPSTEC"></span><div><h1>Gestión de Proyectos Inteligente</h1><small>Proyectos · Soporte · Cotizaciones</small></div></div>
+<div class="bar4"><span style="background:#008888"></span><span style="background:#5FA037"></span><span style="background:#F08020"></span><span style="background:#15292B"></span></div></header>
+<main><div class="login"><form class="card" id="f">
+ <img class="lg-logo logoEmp" src="logo-bpstec.png" alt="BPSTEC">
+ <div class="lg-t">Bienvenido a Gestión de Proyectos Inteligente</div>
+ <p class="sub">Ingresa con el correo y la clave que te asignó el administrador de tu empresa.</p>
+ <label class="fld">Correo<input id="em" type="email" autocomplete="username" placeholder="correo@empresa.com" required></label>
+ <label class="fld">Clave<input id="cl" type="password" autocomplete="current-password" placeholder="Clave" required></label>
+ <button class="btn" id="b">Entrar</button>
+ <p class="err" id="msg" role="alert"></p>
+ <p class="sub" style="text-align:center;margin-top:6px">¿Olvidaste tu clave? Pídela a la Gerencia de Proyectos.</p>
+</form></div></main>
+<footer id="pie">BPSTEC · Gerencia de Proyectos · Uso interno</footer>
 <script>
-const $=id=>document.getElementById(id), msg=(t,ok)=>{$('msg').textContent=t;$('msg').className='msg '+(ok?'ok':'err')};
-const post=async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j};
-$('paso1').onsubmit=async e=>{e.preventDefault();try{const j=await post('api/auth/solicitar',{email:$('em').value});$('info').textContent=j.message;$('paso1').style.display='none';$('paso2').style.display='block';$('cod').focus();msg('')}catch(x){msg(x.message)}};
-$('paso2').onsubmit=async e=>{e.preventDefault();try{await post('api/auth/verificar',{email:$('em').value,codigo:$('cod').value});const r=new URLSearchParams(location.search).get('r');location.href=r&&r.startsWith('/')&&!r.startsWith('//')?r:'/'}catch(x){msg(x.message)}};
-$('fclave').onsubmit=async e=>{e.preventDefault();try{await post('api/auth/login',{email:$('em0').value,clave:$('cl').value});const r=new URLSearchParams(location.search).get('r');location.href=r&&r.startsWith('/')&&!r.startsWith('//')?r:'/cotizaciones.html'}catch(x){msg(x.message)}};
-$('otro').onclick=()=>{$('paso2').style.display='none';$('paso1').style.display='block';msg('')};
-fetch('api/empresa').then(r=>r.json()).then(e=>{if(e.logo)document.querySelectorAll('img[src="logo-bpstec.png"]').forEach(i=>i.src=e.logo);const f=document.querySelector('footer');if(f&&e.nombre)f.textContent=[e.nombre,e.telefono,e.correo,e.contacto_nombre&&('Contacto: '+e.contacto_nombre+(e.contacto_telefono?' '+e.contacto_telefono:''))].filter(Boolean).join(' · ')}).catch(()=>{});
-</script></body></html>
+const $=id=>document.getElementById(id);
+$('f').onsubmit=async e=>{e.preventDefault();$('msg').textContent='';$('b').disabled=true;
+ try{const r=await fetch('api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('em').value,clave:$('cl').value})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Error '+r.status);
+  const d=new URLSearchParams(location.search).get('r');location.href=d&&d.startsWith('/')&&!d.startsWith('//')?d:'/cotizaciones.html'}
+ catch(x){$('msg').textContent=x.message}finally{$('b').disabled=false}};
+fetch('api/empresa').then(r=>r.json()).then(e=>{if(e.logo)document.querySelectorAll('.logoEmp').forEach(i=>i.src=e.logo);if(e.nombre)$('pie').textContent=[e.nombre,e.direccion,e.telefono].filter(Boolean).join(' · ')}).catch(()=>{});
+</script><script src="fondo.js"></script></body></html>

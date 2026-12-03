@@ -29,7 +29,7 @@ app.use(express.json({ limit: '30mb' }));
 const B = bpm({ db, mailer: (...a) => mailer(...a) });
 app.use(B.auth);
 // Páginas: solo login y la respuesta del cliente son públicas
-const PUBLIC = new Set(['/login.html', '/cliente.html', '/logo-bpstec.png']);
+const PUBLIC = new Set(['/login.html', '/cliente.html', '/logo-bpstec.png', '/bpstec.css', '/fondo.js']);
 app.use((req, res, next) => {
   if (req.path.startsWith('/api/') || PUBLIC.has(req.path) || req.user) return next();
   if (req.path === '/' || req.path.endsWith('.html')) return res.redirect('/login.html?r=' + encodeURIComponent(req.originalUrl));
