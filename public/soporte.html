@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{marca} · Centro de Operaciones y Soporte</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sala de control de soporte; sobria, clara, al grano: primero lo que vence hoy.
+   IDEA: el tablero de turno de una mesa de servicio: cola priorizada por SLA y un copiloto IA al lado.
+   PICTURE: el radar de SLA (franjas de tiempo restante) como figura principal del primer pantallazo.
+   COLOUR and TYPE: turquesa #008888, verde #5FA037, naranja #F08020, rojo #C2402A, oscuro #15292B; Outfit + Inter.
+   LAYOUT: banda turquesa con hallazgo y radar; indicadores; distribuciones; cola; copiloto IA en panel. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f9f9,#0d1a1b);--card:light-dark(#fff,#132426);--ink:light-dark(#15292b,#e6f0f0);--mute:light-dark(#5a6e70,#9db3b5);--line:light-dark(#dbe5e5,#24393b);--tq:#008888;--tqd:light-dark(#006b6b,#0a4f50);--ok:#5FA037;--warn:#F08020;--bad:#C2402A}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h2{font-size:22px;margin-bottom:12px}
+a{color:var(--tq)}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--tqd);color:#fff}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.brand{font:600 15px Outfit,sans-serif;opacity:.9}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.15)}
+.dot{width:8px;height:8px;border-radius:50%;background:#bbb}.dot.live{background:#8fe36a}.dot.err{background:#ff9a85}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600}
+.btn.pri{background:var(--tq);border-color:var(--tq);color:#fff}
+.hero .btn{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff}
+.btn:focus-visible,select:focus-visible,input:focus-visible,.chip:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.btn[disabled]{opacity:.55;cursor:wait}
+.heroGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(20px,4vw,48px);align-items:center}
+.hero h1{font-size:clamp(30px,4.2vw,48px)}
+.hero p{opacity:.88;max-width:52ch}
+.radar{background:rgba(0,0,0,.18);border-radius:16px;padding:18px}
+.rrow{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.5em;gap:10px;align-items:center;margin:7px 0;font-size:14px;cursor:pointer;border-radius:6px}
+.rrow:hover{background:rgba(255,255,255,.08)}
+.rbar{height:22px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}
+.rbar i{display:block;height:100%;border-radius:5px}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer;text-align:left}
+.kpi b{display:block;font:700 clamp(26px,3vw,34px) Outfit,sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+.kpi.bad b{color:var(--bad)}.kpi.warn b{color:var(--warn)}.kpi.ok b{color:var(--ok)}
+.kpi[aria-pressed=true]{border-color:var(--tq);box-shadow:0 0 0 2px var(--tq) inset}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 0}
+.chip{min-height:38px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px;color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--tq);border-color:var(--tq);color:#fff}
+select,input[type=search]{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card)}
+input[type=search]{flex:1 1 220px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h3{font-size:17px;margin-bottom:10px}
+.brow{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:14px;margin:6px 0;cursor:pointer}
+.brow .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt{height:12px;background:var(--line);border-radius:4px;overflow:hidden}.bt i{display:block;height:100%;background:var(--tq);border-radius:4px}
+.finds li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);border-bottom:2px solid var(--line);padding:8px 6px;cursor:pointer;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:top}
+td.k{white-space:nowrap;font-weight:600}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--line);white-space:nowrap}
+.tag.bad{background:var(--bad);color:#fff}.tag.warn{background:var(--warn);color:#fff}.tag.ok{background:var(--ok);color:#fff}
+.mini{min-height:36px;padding:4px 10px;font-size:13px}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:12px;font-size:14px}
+.ai{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.out{white-space:pre-wrap;font-size:15px;min-height:120px;max-height:540px;overflow:auto;background:var(--bg);border-radius:10px;padding:12px;border:1px solid var(--line)}
+.muted{color:var(--mute);font-size:13px}
+.msg{padding:12px 14px;border-radius:10px;background:light-dark(#fff4ea,#3a2615);border:1px solid var(--warn);margin-top:12px;font-size:14px}
+.check li{margin:4px 0}
+ul{padding-left:20px}
+pre,.scroll{overflow-x:auto}
+@media(max-width:800px){.heroGrid,.ai{grid-template-columns:1fr}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.rbar i,.bt i{transition:width .5s ease}}
+.brand{display:flex;align-items:center;gap:10px}.brand img{height:30px;background:#fff;border-radius:8px;padding:3px 6px}
+.nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.nav a{color:#fff;font-size:14px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.35);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="marca.js"></script>
+</head>
+<body>
+<section class="band hero"><div class="wrap">
+  <div class="top">
+    <span class="brand"><img class="logoEmp" src="logo.png" alt=""><span><span class="bEmp"></span> · Gerencia de Proyectos y Soporte</span></span>
+    <span class="nav">
+      <span class="pill"><span class="dot" id="dot"></span><span id="conn">Leyendo la base…</span></span>
+      <button class="btn" id="refresh">Actualizar</button>
+      <a href="/">Tablero</a><a href="cotizaciones.html">Cotizaciones</a>
+    </span>
+  </div>
+  <div class="heroGrid">
+    <div>
+      <h1 id="headline">Centro de Operaciones y Soporte</h1>
+      <p id="sub">Cola de soporte priorizada por SLA, carga del equipo y un copiloto de IA que resume el día y analiza cada ticket. Datos de Jira sincronizados en la base.</p>
+    </div>
+    <div class="radar" id="radar" aria-label="Radar de SLA de resolución"><div class="muted" style="color:#d6eeee">Cargando tickets abiertos…</div></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-bottom:0"><div class="wrap">
+  <div class="kpis" id="kpis"></div>
+  <div class="filters" id="chips" aria-label="Proyecto"></div>
+  <div class="filters">
+    <select id="fProd" aria-label="Producto"></select>
+    <select id="fLead" aria-label="Líder"></select>
+    <select id="fGrp" aria-label="Estado"></select>
+    <input type="search" id="fq" placeholder="Buscar clave, resumen, responsable…" aria-label="Buscar">
+    <button class="btn" id="clear">Limpiar</button>
+  </div>
+  <div id="note"></div>
+</div></section>
+
+<section class="band"><div class="wrap grid3">
+  <div class="card"><h3>Hallazgos automáticos</h3><ul class="finds" id="finds"></ul></div>
+  <div class="card"><h3>Carga por responsable</h3><div id="bOwner"></div></div>
+  <div class="card"><h3>Por producto</h3><div id="bProd"></div></div>
+  <div class="card"><h3>Por estado</h3><div id="bGrp"></div></div>
+  <div class="card"><h3>Antigüedad</h3><div id="bAge"></div></div>
+  <div class="card"><h3>Líder</h3><div id="bLead"></div></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:baseline">
+      <h2 style="margin:0">Cola priorizada</h2>
+      <span class="muted" id="qcount"></span>
+    </div>
+    <p class="muted" style="margin-top:4px">Orden: SLA vencido → menos tiempo restante → prioridad → antigüedad. Clic en la clave abre Jira; «Analizar» lo pasa al copiloto.</p>
+    <div class="scroll"><table class="stack" id="tbl">
+      <thead><tr><th data-s="key">Clave</th><th data-s="summary">Resumen</th><th data-s="prod">Producto</th><th data-s="owner">Responsable</th><th data-s="grp">Estado</th><th data-s="prio">Prioridad</th><th data-s="risk">SLA</th><th data-s="age">Días</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <div class="pager"><button class="btn mini" id="prev">Anterior</button><span id="pg"></span><button class="btn mini" id="next">Siguiente</button></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0" id="copiloto"><div class="wrap">
+  <h2>Copiloto de operaciones (IA)</h2>
+  <p class="muted" style="margin-top:-6px">Solo lectura: la IA no cambia nada en Jira. Revise sus sugerencias antes de usarlas. Disponible para gerencia y líderes.</p>
+  <div class="ai">
+    <div class="card">
+      <h3>Brief operativo del día</h3>
+      <p class="muted">Resume riesgos de SLA, bloqueos, carga y acciones para la reunión diaria, con los filtros actuales.</p>
+      <button class="btn pri" id="brief">Generar brief</button> <button class="btn mini" id="copyB">Copiar</button>
+      <div class="out" id="briefOut" style="margin-top:12px">—</div>
+    </div>
+    <div class="card">
+      <h3>Análisis de ticket <span id="tKey" class="muted"></span></h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="tIn" placeholder="Ej. SOP-123" aria-label="Clave del ticket" style="flex:1 1 140px"><button class="btn pri" id="tGo">Analizar</button> <button class="btn mini" id="copyT">Copiar</button></div>
+      <ul class="check" id="docChk"></ul>
+      <div class="out" id="tOut">Elija un ticket de la cola o escriba su clave.</div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap card">
+  <h3>Estándar de documentación (checklist diario)</h3>
+  <div class="grid3" style="margin-top:8px">
+    <ul class="check"><li>Título claro: módulo, proceso y problema.</li><li>Describe qué pasa, dónde, a quién afecta y lo esperado.</li><li>Adjunta evidencias: capturas, videos, errores.</li></ul>
+    <ul class="check"><li>Documenta avances, decisiones y próximos pasos.</li><li>Estado Kanban real; usa <i>Blocked</i> con causa y dependencia.</li><li>Documenta la solución final y las pruebas.</li></ul>
+    <ul class="check"><li>Registra horas a diario, tiempo real y sin duplicar.</li><li>Imputa al ticket, proyecto y cliente correctos.</li><li>Revisa tus registros al final del día.</li></ul>
+  </div>
+</div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=new Intl.NumberFormat('es-DO');
+const DAY=864e5;
+let JIRA='', RAZON='', all=[], view=[], page=0, sortK='risk', sortD=1, kpiF=null, loading=false;
+const st={proj:'',prod:'',lead:'',grp:'',q:''};
+
+const grpOf=n=>{n=(n||'').toLowerCase();
+  if(/bloq|block|imped/.test(n))return'Bloqueado';
+  if(/qa|valid|prueba|test|revis/.test(n))return'QA / validación';
+  if(/esper|pendien|cliente|waiting/.test(n))return'Esperando';
+  if(/curso|progres|desarroll|trabaj|atend/.test(n))return'En curso';
+  if(/backlog/.test(n))return'Backlog';return'Abierto / por hacer'};
+// Cuenta genérica: sin asignar, una cuenta «soporte» o la razón social de la empresa
+const generic=a=>!a||a==='Sin asignar'||/^soporte|support/i.test(a)||(RAZON&&a.toLowerCase().includes(RAZON.toLowerCase()));
+const prioW=p=>/highest|muy alta|cr[ií]t/i.test(p)?3:/high|alta/i.test(p)?2:/low|baja/i.test(p)?0:1;
+const dur=ms=>{const a=Math.abs(ms),h=a/36e5;return h<48?Math.round(h)+' h':Math.round(h/24)+' d'};
+
+// Fila de /api/issues -> ticket normalizado (el SLA se recalcula en vivo con la hora límite guardada)
+function norm(r){const now=Date.now(),created=r.creada?new Date(r.creada):null,updated=r.actualizada?new Date(r.actualizada):null;
+  let rem=null,band='Sin SLA';
+  if(r.sla_vence){rem=new Date(r.sla_vence)-now;band=r.sla_vencido||rem<0?'Vencido':r.sla_pausa?'En pausa':rem<4*36e5?'< 4 h':rem<12*36e5?'4–12 h':rem<48*36e5?'12–48 h':'> 48 h'}
+  else if(r.sla_vencido)band='Vencido';
+  const prio=r.prioridad||'—';
+  return{key:r.clave,url:JIRA?JIRA+'/browse/'+encodeURIComponent(r.clave):'#',summary:r.resumen||'',proj:r.proyecto_clave||'—',projName:r.proyecto||'',
+    type:r.tipo||'',epic:/epic|épica/i.test(r.tipo||''),status:r.estado||'',grp:grpOf(r.estado),prio,pw:prioW(prio),
+    owner:r.asignado||'Sin asignar',noOwner:generic(r.asignado),prod:r.producto||'—',lead:r.lider||'—',
+    age:created?Math.floor((now-created)/DAY):0,idle:updated?Math.floor((now-updated)/DAY):0,
+    rem,band,breached:band==='Vencido',frBreached:!!r.resp_vencida}}
+
+function riskScore(t){return t.breached?-1e13+(t.rem??0):t.rem!=null&&t.band!=='En pausa'?t.rem-t.pw*36e5:1e13-t.pw*1e11-t.age*1e8}
+
+function setConn(cls,txt){$('#dot').className='dot '+cls;$('#conn').textContent=txt}
+function showNote(h){$('#note').innerHTML=h?`<div class="msg">${h}</div>`:''}
+
+async function load(){
+  if(loading)return;loading=true;$('#refresh').disabled=true;setConn('','Leyendo la base…');
+  try{
+    const [ri,rb]=await Promise.all([fetch('api/issues',{cache:'no-store'}),fetch('api/branding',{cache:'no-store'}).catch(()=>null)]);
+    if(ri.status===401){location.href='login.html?r=/soporte.html';return}
+    const j=await ri.json();if(!ri.ok)throw new Error(j.error||ri.status);
+    if(rb&&rb.ok){const b=await rb.json();if(b.jiraSite)JIRA='https://'+String(b.jiraSite).replace(/^https?:\/\//,'').replace(/\/.*$/,'')}
+    RAZON=(window.EMPRESA_DATOS||{}).nombre||'';
+    all=j.issues.map(norm);
+    const conSla=all.some(t=>t.band!=='Sin SLA');
+    setConn('live','Sincronizado '+(j.synced_at?new Date(j.synced_at).toLocaleString('es-DO',{dateStyle:'short',timeStyle:'short'}):'—'));
+    showNote(!all.length?'La base no tiene tickets abiertos. Use «Sincronizar con Jira» en el tablero.':!conSla?'Ningún ticket trae SLA: el sitio no usa Jira Service Management o falta sincronizar con la versión nueva. La cola se ordena por prioridad y antigüedad.':'');
+    buildFilters();render()
+  }catch(e){setConn('err','Error');showNote(esc('No se pudo leer la base: '+(e?.message||e)))}
+  finally{loading=false;$('#refresh').disabled=false}}
+
+function opts(sel,label,vals,cur){sel.innerHTML=`<option value="">${esc(label)}</option>`+vals.map(v=>`<option${v===cur?' selected':''}>${esc(v)}</option>`).join('')}
+function buildFilters(){
+  const cnt={};all.forEach(t=>{if(!t.epic)cnt[t.proj]=(cnt[t.proj]||0)+1});
+  const ps=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);
+  $('#chips').innerHTML=`<button class="chip" data-p="" aria-pressed="${!st.proj}">Todos · ${nf.format(all.filter(t=>!t.epic).length)}</button>`+ps.map(p=>`<button class="chip" data-p="${esc(p)}" aria-pressed="${st.proj===p}">${esc(p)} · ${nf.format(cnt[p])}</button>`).join('');
+  const u=k=>[...new Set(all.map(t=>t[k]))].filter(v=>v&&v!=='—').sort();
+  opts($('#fProd'),'Todos los productos',[...new Set(all.flatMap(t=>t.prod.split(', ')))].filter(v=>v&&v!=='—').sort(),st.prod);
+  opts($('#fLead'),'Todos los líderes',u('lead'),st.lead);
+  opts($('#fGrp'),'Todos los estados',u('grp'),st.grp)}
+
+const KPI=[
+  {id:'all',l:'Tickets abiertos',f:()=>true},
+  {id:'br',l:'SLA resolución vencido',f:t=>t.breached,c:'bad'},
+  {id:'risk',l:'SLA en riesgo (< 12 h)',f:t=>!t.breached&&t.rem!=null&&t.rem<12*36e5&&t.band!=='En pausa',c:'warn'},
+  {id:'fr',l:'1.ª respuesta vencida',f:t=>t.frBreached,c:'bad'},
+  {id:'own',l:'Sin dueño real',f:t=>t.noOwner,c:'warn'},
+  {id:'blk',l:'Bloqueados',f:t=>t.grp==='Bloqueado',c:'bad'},
+  {id:'idle',l:'Sin actualizar > 30 días',f:t=>t.idle>30,c:'warn'},
+  {id:'hi',l:'Prioridad alta o crítica',f:t=>t.pw>=2}];
+
+function base(){const q=st.q.toLowerCase();
+  return all.filter(t=>!t.epic&&(!st.proj||t.proj===st.proj)&&(!st.prod||t.prod.split(', ').includes(st.prod))&&(!st.lead||t.lead===st.lead)&&(!st.grp||t.grp===st.grp)
+    &&(!q||(t.key+' '+t.summary+' '+t.owner+' '+t.status+' '+t.prod+' '+t.lead).toLowerCase().includes(q)))}
+
+function bars(el,rows,key){const max=Math.max(1,...rows.map(r=>r[1]));
+  el.innerHTML=rows.length?rows.map(([n,v])=>`<div class="brow" data-k="${esc(key)}" data-v="${esc(n)}" title="${esc(n)}: ${v}"><span class="t">${esc(n)}</span><span class="bt"><i style="width:${(v/max*100).toFixed(1)}%"></i></span><span class="num">${nf.format(v)}</span></div>`).join(''):'<p class="muted">Sin datos.</p>'}
+const countBy=(a,fn,top=8)=>{const m={};a.forEach(t=>{const k=fn(t);m[k]=(m[k]||0)+1});return Object.entries(m).sort((x,y)=>y[1]-x[1]).slice(0,top)};
+
+function render(){
+  const b=base();
+  $('#kpis').innerHTML=KPI.map(k=>{const n=b.filter(k.f).length,pc=b.length?Math.round(n/b.length*100):0;
+    return`<button class="kpi ${k.c&&n?k.c:''}" data-kpi="${k.id}" aria-pressed="${kpiF===k.id}"><b>${nf.format(n)}</b><span>${esc(k.l)}${k.id!=='all'?' · '+pc+' %':''}</span></button>`}).join('');
+  [...$('#chips').children].forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.p===st.proj)));
+  view=kpiF?b.filter(KPI.find(k=>k.id===kpiF).f):b;
+  const BANDS=[['Vencido','var(--bad)'],['< 4 h','var(--bad)'],['4–12 h','var(--warn)'],['12–48 h','#e0c040'],['> 48 h','var(--ok)'],['En pausa','#9db3b5'],['Sin SLA','rgba(255,255,255,.35)']];
+  const bc={};b.forEach(t=>bc[t.band]=(bc[t.band]||0)+1);const bm=Math.max(1,...Object.values(bc));
+  $('#radar').innerHTML='<div style="font:600 15px Outfit,sans-serif;margin-bottom:6px">Radar de SLA · tiempo restante para resolver</div>'+BANDS.map(([n,c])=>`<div class="rrow" data-band="${esc(n)}" role="button" tabindex="0"><span>${esc(n)}</span><span class="rbar"><i style="width:${((bc[n]||0)/bm*100).toFixed(1)}%;background:${c}"></i></span><span class="num">${nf.format(bc[n]||0)}</span></div>`).join('');
+  const br=b.filter(t=>t.breached).length, rk=b.filter(KPI[2].f).length;
+  $('#headline').textContent=b.length?(br||rk?`${nf.format(br)} tickets con SLA vencido y ${nf.format(rk)} por vencer en menos de 12 horas`:`Sin SLA vencidos: ${nf.format(b.length)} tickets abiertos bajo control`):'Centro de Operaciones y Soporte';
+  bars($('#bOwner'),countBy(b,t=>t.noOwner?'Sin dueño real':t.owner),'owner');
+  bars($('#bProd'),countBy(b.flatMap(t=>t.prod.split(', ').map(p=>({p}))),x=>x.p),'prod');
+  bars($('#bGrp'),countBy(b,t=>t.grp),'grp');
+  bars($('#bLead'),countBy(b,t=>t.lead),'lead');
+  const ab=t=>t.age<=7?'0–7 días':t.age<=30?'8–30 días':t.age<=90?'31–90 días':t.age<=180?'91–180 días':'> 180 días';
+  const ao=['0–7 días','8–30 días','31–90 días','91–180 días','> 180 días'],am=Object.fromEntries(countBy(b,ab,9));
+  bars($('#bAge'),ao.map(k=>[k,am[k]||0]),'age');
+  const f=[];const named=b.filter(t=>!t.noOwner),oc=countBy(named,t=>t.owner,1)[0];
+  if(br)f.push(`<b>${nf.format(br)}</b> con SLA de resolución vencido; el más atrasado es ${link(b.filter(t=>t.breached).sort((x,y)=>(x.rem??0)-(y.rem??0))[0])}.`);
+  if(rk)f.push(`<b>${nf.format(rk)}</b> vencen en menos de 12 h: atenderlos antes del cierre de jornada.`);
+  const no=b.filter(t=>t.noOwner).length;if(no)f.push(`<b>${Math.round(no/b.length*100)} %</b> sin dueño real (sin asignar o en cuenta genérica): asignar responsable nominal.`);
+  if(oc&&named.length)f.push(`Concentración: <b>${esc(oc[0])}</b> lleva ${Math.round(oc[1]/named.length*100)} % de los tickets con responsable.`);
+  const id=b.filter(t=>t.idle>30).length;if(id)f.push(`<b>${nf.format(id)}</b> sin actualizar hace más de 30 días: depurar o cerrar.`);
+  const bl=b.filter(t=>t.grp==='Bloqueado').length;if(bl)f.push(`<b>${nf.format(bl)}</b> bloqueados: confirmar causa, dependencia y acción.`);
+  const w=b.filter(t=>t.age<=7).length;f.push(`Entrada reciente: <b>${nf.format(w)}</b> tickets creados en los últimos 7 días siguen abiertos.`);
+  $('#finds').innerHTML=b.length?f.map(x=>`<li>${x}</li>`).join(''):'<li class="muted">Sin tickets con estos filtros.</li>';
+  page=0;table()}
+const link=t=>t?`<a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.key)}</a>${t.rem!=null?` (${esc(dur(t.rem))} de atraso)`:''}`:'';
+
+function table(){
+  const key={risk:riskScore,prio:t=>-t.pw,age:t=>-t.age}[sortK]||(t=>String(t[sortK]).toLowerCase());
+  const s=[...view].sort((a,b)=>{const x=key(a),y=key(b);return(x<y?-1:x>y?1:0)*sortD});
+  const N=25,pages=Math.max(1,Math.ceil(s.length/N));page=Math.min(page,pages-1);
+  $('#qcount').textContent=`${nf.format(s.length)} tickets`;
+  $('#pg').textContent=`${page+1} / ${pages}`;
+  $('#tbl tbody').innerHTML=s.slice(page*N,page*N+N).map(t=>{
+    const sl=t.breached?`<span class="tag bad">Vencido${t.rem!=null?' '+esc(dur(t.rem)):''}</span>`:t.rem==null?'<span class="tag">Sin SLA</span>':t.band==='En pausa'?'<span class="tag">En pausa</span>':`<span class="tag ${t.rem<12*36e5?'warn':'ok'}">${esc(dur(t.rem))}</span>`;
+    return`<tr><td class="k"><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.key)}</a></td><td>${esc(t.summary)}</td><td>${esc(t.prod)}</td><td>${t.noOwner?'<span class="tag warn">Sin dueño</span>':esc(t.owner)}</td><td>${esc(t.status)}</td><td>${esc(t.prio)}</td><td>${sl}</td><td class="num">${t.age}</td><td><button class="btn mini" data-an="${esc(t.key)}">Analizar</button></td></tr>`}).join('')||'<tr><td colspan="9" class="muted">Sin tickets con estos filtros.</td></tr>'}
+
+// ---- IA (servidor: /api/ia) ----
+async function ia(url,body,out,btn){
+  btn.disabled=true;out.textContent='Pensando…';
+  try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(r.status===403?'Solo gerencia y líderes pueden usar el copiloto.':j.error||('Error '+r.status));out.textContent=j.texto||'—';return j}
+  catch(e){out.textContent=e.message;return null}
+  finally{btn.disabled=false}}
+
+$('#brief').addEventListener('click',()=>{
+  const b=base();if(!b.length){$('#briefOut').textContent='No hay tickets cargados.';return}
+  ia('api/ia/brief',{keys:[...b].sort((x,y)=>riskScore(x)-riskScore(y)).slice(0,30).map(t=>t.key),
+    indicadores:KPI.map(k=>`${k.l}: ${b.filter(k.f).length}`).join('\n'),
+    carga:countBy(b,t=>t.noOwner?'Sin dueño real':t.owner,10).map(x=>x.join(': ')).join('; '),
+    filtros:Object.entries(st).filter(x=>x[1]).map(x=>x.join('=')).join(', ')},$('#briefOut'),$('#brief'))});
+
+async function analyze(key){
+  key=(key||'').trim().toUpperCase();if(!/^[A-Z][A-Z0-9_]+-\d+$/.test(key)){$('#tOut').textContent='Escriba una clave válida, por ejemplo SOP-123.';return}
+  $('#tIn').value=key;$('#tKey').textContent='· '+key;$('#docChk').innerHTML='';
+  document.getElementById('copiloto').scrollIntoView({behavior:'smooth',block:'start'});
+  const j=await ia('api/ia/ticket/'+encodeURIComponent(key),{},$('#tOut'),$('#tGo'));if(!j||!j.ticket)return;
+  const t=all.find(x=>x.key===key)||{},s=(j.ticket.resumen||'').trim(),words=s.split(/\s+/).length;
+  const chk=[[words>=4&&!/^(error|problema|ayuda|no funciona|urgente|reporte)$/i.test(s),'Título específico'],
+    [j.ticket.desc_len>=60,'Descripción con contexto'],[j.ticket.adjuntos>0,'Evidencias adjuntas ('+j.ticket.adjuntos+')'],
+    [t.key?!t.noOwner:false,'Responsable nominal'],[t.key?t.idle<=7:false,'Actualizado en los últimos 7 días'],[t.key?!t.breached:true,'Dentro del SLA de resolución']];
+  $('#docChk').innerHTML=chk.map(([ok,l])=>`<li>${ok?'✓':'✗'} ${esc(l)}</li>`).join('')+`<li class="muted">Calidad básica: ${Math.round(chk.filter(c=>c[0]).length/chk.length*100)} %</li>`}
+
+// ---- eventos ----
+$('#refresh').addEventListener('click',load);
+$('#chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c){st.proj=c.dataset.p;render()}});
+[['#fProd','prod'],['#fLead','lead'],['#fGrp','grp']].forEach(([s,k])=>$(s).addEventListener('change',e=>{st[k]=e.target.value;render()}));
+let tq;$('#fq').addEventListener('input',e=>{clearTimeout(tq);tq=setTimeout(()=>{st.q=e.target.value;render()},200)});
+$('#clear').addEventListener('click',()=>{Object.keys(st).forEach(k=>st[k]='');kpiF=null;$('#fq').value='';buildFilters();render()});
+$('#kpis').addEventListener('click',e=>{const k=e.target.closest('.kpi');if(!k)return;kpiF=k.dataset.kpi==='all'||kpiF===k.dataset.kpi?null:k.dataset.kpi;render()});
+const bandPick=e=>{const r=e.target.closest('.rrow');if(!r)return;kpiF=null;const b=base();view=b.filter(t=>t.band===r.dataset.band);page=0;sortK='risk';table();$('#tbl').scrollIntoView({behavior:'smooth'})};
+$('#radar').addEventListener('click',bandPick);$('#radar').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();bandPick(e)}});
+document.querySelector('.grid3').addEventListener('click',e=>{const r=e.target.closest('.brow');if(!r)return;const{k,v}=r.dataset;
+  if(k==='prod'){st.prod=v;buildFilters();render()}else if(k==='lead'){st.lead=v;buildFilters();render()}else if(k==='grp'){st.grp=v;buildFilters();render()}
+  else if(k==='owner'){if(v==='Sin dueño real'){kpiF='own';render()}else{st.q=v;$('#fq').value=v;render()}}});
+$('#tbl thead').addEventListener('click',e=>{const h=e.target.closest('th[data-s]');if(!h)return;sortD=sortK===h.dataset.s?-sortD:1;sortK=h.dataset.s;table()});
+$('#tbl tbody').addEventListener('click',e=>{const b=e.target.closest('[data-an]');if(b)analyze(b.dataset.an)});
+$('#prev').addEventListener('click',()=>{if(page>0){page--;table()}});$('#next').addEventListener('click',()=>{page++;table()});
+$('#tGo').addEventListener('click',()=>analyze($('#tIn').value));$('#tIn').addEventListener('keydown',e=>{if(e.key==='Enter')analyze(e.target.value)});
+const cp=(sel,btn)=>btn.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($(sel).textContent);btn.textContent='Copiado'}catch(e){btn.textContent='No se pudo copiar'}setTimeout(()=>btn.textContent='Copiar',1600)});
+cp('#briefOut',$('#copyB'));cp('#tOut',$('#copyT'));
+
+window.marcaLista.then(load);
+setInterval(()=>{if(!document.hidden)load()},5*6e4);
+}
+</script>
+</body>
+</html>

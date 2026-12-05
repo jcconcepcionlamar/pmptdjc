@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gestión de Proyectos Inteligente · BPSTEC</title>
+<title>Gestión de Proyectos Inteligente</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@400;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: sala de control nocturna de BPSTEC: cifras grandes, señales claras, cero relleno.
-   IDEA: el informe timbrado de BPSTEC llevado a una consola de mando en vivo.
+/* VOICE: sala de control nocturna de la empresa: cifras grandes, señales claras, cero relleno.
+   IDEA: el informe timbrado de la empresa llevado a una consola de mando en vivo.
    PICTURE: KPIs con brillo, donuts de estado y prioridad, carga del equipo y ruta crítica en fases.
-   COLOUR and TYPE: noche verde BPSTEC (#04140e) con el verde corporativo 0E6244 y su versión luminosa menta; ámbar y rojo solo para riesgo. Bebas Neue, Outfit, JetBrains Mono.
+   COLOUR and TYPE: noche verde (#04140e) con el verde corporativo 0E6244 y su versión luminosa menta; ámbar y rojo solo para riesgo. Bebas Neue, Outfit, JetBrains Mono.
    LAYOUT: timbre con logo, banda de hallazgo, pestañas por proyecto, rejillas de paneles, tabla filtrable y pie confidencial. */
 :root{color-scheme:dark;
  --bg:#04140e;--surface:#0a2219;--surface2:#0f2e22;--border:#18432f;--border2:#23694a;
@@ -232,13 +232,13 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opac
 <div class="wrap">
 <header>
  <div class="brand">
-  <div class="logo"><img class="brandLogo" alt="Logo de la empresa" src="logo-bpstec.png"></div>
-  <div><h1>Gestión de Proyectos Inteligente</h1><p>Portafolio de transformación · proyectos IT · operación · <span class="bEmp">BPSTEC</span></p></div>
+  <div class="logo"><img class="brandLogo" alt="Logo de la empresa" src="logo.png"></div>
+  <div><h1>Gestión de Proyectos Inteligente</h1><p>Portafolio de transformación · proyectos IT · operación · <span class="bEmp"></span></p></div>
  </div>
  <div class="hr">
-  <div class="pm"><span class="av" id="bIni">JC</span><span><b id="bGer">Juan C. Concepción</b><span id="bCar">Gerente de Transformación Digital y Proyectos</span></span></div>
+  <div class="pm"><span class="av" id="bIni">··</span><span><b id="bGer"></b><span id="bCar"></span></span></div>
   <span class="live" id="live"><i></i><span id="liveTxt">LIVE</span></span>
-  <div class="gen"><b>Generado por BPSTEC – Gerencia de Proyectos (Juan Carlos)</b><span class="mono" id="genDate"></span></div>
+  <div class="gen"><b>Generado por <span class="bEmp"></span> – Gerencia de Proyectos</b><span class="mono" id="genDate"></span></div>
  </div>
 </header>
 
@@ -246,7 +246,7 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opac
  <canvas id="net" aria-hidden="true"></canvas><div class="scan"></div>
  <div><div class="tagai"><i></i><span id="tagTxt">GERENCIA DE PROYECTOS · TRANSFORMACIÓN DIGITAL</span></div><h2 id="headline">Cargando datos de Jira…</h2><p id="sub"></p></div>
  <div class="gauge" id="gauge"></div>
- <div class="syncbox"><a class="btn" href="cotizaciones.html" style="text-decoration:none">💲 Cotizaciones</a> <a class="btn" href="desempeno.html" style="text-decoration:none">📈 Desempeño</a> <a class="btn" href="cotizaciones.html#perfil" style="text-decoration:none">🔑 Contraseña</a> <button class="btn" id="syncBtn" hidden>⟳ Sincronizar con Jira</button> <button class="btn" id="logoutBtn" onclick="fetch('api/auth/salir',{method:'POST'}).then(()=>location.href='/login.html')">Salir</button><div class="src" id="srcTxt"></div></div>
+ <div class="syncbox"><a class="btn" href="soporte.html" style="text-decoration:none">🛟 Soporte</a> <a class="btn" href="cotizaciones.html" style="text-decoration:none">💲 Cotizaciones</a> <a class="btn" href="desempeno.html" style="text-decoration:none">📈 Desempeño</a> <a class="btn" href="cotizaciones.html#perfil" style="text-decoration:none">🔑 Contraseña</a> <button class="btn" id="syncBtn" hidden>⟳ Sincronizar con Jira</button> <button class="btn" id="logoutBtn" onclick="fetch('api/auth/salir',{method:'POST'}).then(()=>location.href='/login.html')">Salir</button><div class="src" id="srcTxt"></div></div>
 </section>
 
 <div class="tools">
@@ -319,15 +319,23 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opac
 <div class="modal" id="cfg" hidden role="dialog" aria-modal="true" aria-labelledby="cfgT">
  <div class="mbox">
   <div class="mhead"><h2 id="cfgT">Configuración del tablero</h2><button class="x" id="cfgClose" aria-label="Cerrar">✕</button></div>
-  <nav class="mtabs" id="cfgTabs"><button data-p="emp" aria-selected="true">Empresa y gerente</button><button data-p="db">Base de datos</button><button data-p="jira">Jira</button><button data-p="mail">Correo de envío</button></nav>
+  <nav class="mtabs" id="cfgTabs"><button data-p="emp" aria-selected="true">Empresa y gerente</button><button data-p="db">Base de datos</button><button data-p="jira">Jira</button><button data-p="mail">Correo de envío</button><button data-p="ia">IA</button></nav>
   <div class="mbody">
    <section data-p="emp">
-    <div class="frow"><div class="lprev"><img class="brandLogo" id="cfgLogoPrev" alt="Logo actual" src="logo-bpstec.png"></div>
+    <div class="frow"><div class="lprev"><img class="brandLogo" id="cfgLogoPrev" alt="Logo actual" src="logo.png"></div>
      <div><label class="fl">Logo de la empresa (PNG, JPG o SVG, máx. 2 MB)<input type="file" id="cfgLogo" accept="image/png,image/jpeg,image/svg+xml,image/webp"></label><button class="mini" id="cfgLogoReset" type="button">Restaurar logo original</button></div></div>
     <label class="fl">Nombre de la empresa<input id="cEmp" maxlength="80"></label>
     <label class="fl">Gerente a cargo<input id="cGer" maxlength="80"></label>
     <label class="fl">Cargo<input id="cCar" maxlength="120"></label>
     <label class="fl">Usuario del gerente en Jira (nombre visible; se usa para «Mi agenda»)<input id="cJU" maxlength="120"></label>
+    <p class="only" style="display:block;margin:10px 0 2px">Datos de contacto (aparecen en el acceso, la página del cliente y los informes)</p>
+    <label class="fl">Razón social<input data-emp="nombre" maxlength="160"></label>
+    <label class="fl">Teléfono<input data-emp="telefono" maxlength="60"></label>
+    <label class="fl">Correo de la empresa<input data-emp="correo" type="email" maxlength="160"></label>
+    <label class="fl">Dirección<input data-emp="direccion" maxlength="300"></label>
+    <label class="fl">Persona de contacto<input data-emp="contacto_nombre" maxlength="120"></label>
+    <label class="fl">Teléfono / WhatsApp del contacto<input data-emp="contacto_telefono" maxlength="60"></label>
+    <label class="fl">Correo del contacto<input data-emp="contacto_correo" type="email" maxlength="160"></label>
    </section>
    <section data-p="db" hidden>
     <p class="only">Disponible solo en la versión local con servidor (iniciar.bat).</p>
@@ -343,6 +351,8 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opac
     <label class="fl">Token de API de Jira<input id="JIRA_API_TOKEN" type="password" autocomplete="new-password"></label>
     <label class="fl">Filtro JQL de tickets<input id="JIRA_JQL"></label>
     <label class="fl">Proyecto con las épicas del portafolio<input id="JIRA_EPIC_PROJECT"></label>
+    <label class="fl">Campo «Producto» (id opcional, p. ej. customfield_10095; vacío = se busca por nombre)<input id="JIRA_FIELD_PRODUCTO"></label>
+    <label class="fl">Campo «Líder» (id opcional; vacío = se busca por nombre)<input id="JIRA_FIELD_LIDER"></label>
     <button class="mini" type="button" data-test="jira">Probar conexión</button>
    </section>
    <section data-p="mail" hidden>
@@ -354,14 +364,20 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opac
     <label class="fl">Destinatarios del informe (separados por coma)<input id="MAIL_TO"></label>
     <button class="mini" type="button" data-test="mail">Enviar correo de prueba</button>
    </section>
+   <section data-p="ia" hidden>
+    <p class="muted" style="font-size:13px">Copiloto del centro de soporte (resumen del día y análisis de tickets). Se envían a Anthropic el resumen, estado, prioridad, SLA y descripción de los tickets analizados.</p>
+    <label class="fl">Clave de API de Anthropic<input id="ANTHROPIC_API_KEY" type="password" autocomplete="new-password"></label>
+    <label class="fl">Modelo<input id="ANTHROPIC_MODEL" placeholder="claude-opus-5-5"></label>
+    <button class="mini" type="button" data-test="ia">Probar clave</button>
+   </section>
    <p class="note" id="cfgNote">Las claves se guardan solo en el archivo .env del servidor local. Deje una clave en blanco para conservar la actual.</p>
   </div>
   <div class="mfoot"><span class="sc" id="cfgMsg" role="status"></span><button class="tbtn" id="cfgCancel">Cancelar</button><button class="btn" id="cfgSave">Guardar configuración</button></div>
  </div>
 </div>
 <footer><div class="wrap">
- <div class="conf"><img class="brandLogo" alt="" src="logo-bpstec.png" style="height:26px;vertical-align:middle;margin-right:10px">Información exclusiva y de uso confidencial de <span class="bEmp">BPSTEC</span>. Prohibida su reproducción o distribución sin autorización.</div>
- <div class="meta"><span id="fDate"></span><span>Autor creativo y elaborado por: Juan C. Concepción · Gerencia de Proyectos IT</span><span>Fuente: Jira portaldeserviciosbpstec.atlassian.net</span></div>
+ <div class="conf"><img class="brandLogo" alt="" src="logo.png" style="height:26px;vertical-align:middle;margin-right:10px">Información exclusiva y de uso confidencial de <span class="bEmp"></span>. Prohibida su reproducción o distribución sin autorización.</div>
+ <div class="meta"><span id="fDate"></span><span>Elaborado por: <span id="fAut"></span> · Gerencia de Proyectos</span><span>Fuente: Jira <span id="fJira"></span></span></div>
 </div></footer>
 <script>
 const SNAPSHOT = []; // sin datos incrustados: el tablero lee PostgreSQL (sincronizado con Jira)
@@ -377,7 +393,7 @@ const SNAP_EPICS = [];
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let JIRA_ROOT = 'https://portaldeserviciosbpstec.atlassian.net', JIRA = JIRA_ROOT + '/browse/';
+let JIRA_ROOT = '', JIRA = '/browse/'; // se completa con JIRA_SITE desde api/branding
 // ── Abrir el detalle en Jira ────────────────────────────────────────────────
 const jq = s => '"' + String(s).replace(/(["\\])/g, '\\$1') + '"';
 const PICK = {};
@@ -394,7 +410,7 @@ function openJira(list, extra, label){
 }
 const statusJql = list => { const st=[...new Set(list.map(i=>i.estado))]; return st.length ? `status in (${st.map(jq).join(', ')})` : null; };
 const levJql = l => l==='Highest'||l==='High' ? `priority = ${l}` : 'priority not in (Highest, High)';
-let PM_NAME = 'Juan Concepcion';
+let PM_NAME = ''; // usuario de Jira del gerente (configuración)
 const PNAME = {ALL:'Vista general',ME:'Mi agenda'}; // el resto se toma del nombre del proyecto en Jira
 const PCOL = {ALL:'#7fd3b0',ME:'#f472b6',PSA:'#ed914e'};
 const XCOL = ['#38bdf8','#a78bfa','#ed914e','#2dd4bf','#f472b6'];
@@ -446,7 +462,7 @@ const VT_OPTS = {
   multi:[['bar-h-stack','Barras apiladas'],['bar-v-stack','Columnas apiladas'],['bar-h','Barras agrupadas'],['bar-v','Columnas agrupadas'],['line','Líneas']],
   trend:[['bar-v','Columnas'],['line','Línea'],['area','Área'],['bar-h','Barras']] };
 const VT_DEF = {chEstado:'doughnut',chPrio:'doughnut',chProj:'bar-h-stack',chLoad:'bar-h-stack',chTrend:'bar-v',chAge:'bar-h'};
-let VT = {...VT_DEF}; try{ Object.assign(VT, JSON.parse(localStorage.getItem('bpstecVT')||'{}')); }catch(_){}
+let VT = {...VT_DEF}; try{ Object.assign(VT, JSON.parse(localStorage.getItem('ccVT')||'{}')); }catch(_){}
 const alpha = (h,a) => { const n=parseInt(h.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; };
 const MONO = {family:"'JetBrains Mono', monospace", weight:600, size:11};
 function viz(id, d){
@@ -486,7 +502,7 @@ function viz(id, d){
       } } });
 }
 function fillVizSelects(){ document.querySelectorAll('select.vt').forEach(s => { s.innerHTML = VT_OPTS[s.dataset.k].map(([v,l])=>`<option value="${v}">${l}</option>`).join(''); s.value = VT[s.dataset.c]; }); }
-document.addEventListener('change', e => { if(!e.target.matches('select.vt')) return; VT[e.target.dataset.c] = e.target.value; try{ localStorage.setItem('bpstecVT', JSON.stringify(VT)); }catch(_){} render(); });
+document.addEventListener('change', e => { if(!e.target.matches('select.vt')) return; VT[e.target.dataset.c] = e.target.value; try{ localStorage.setItem('ccVT', JSON.stringify(VT)); }catch(_){} render(); });
 
 function renderTabs(){
   const c = count(DATA, i=>i.proyecto_clave);
@@ -723,7 +739,7 @@ function fillSelects(){
 if(window.Chart && window.ChartDataLabels) Chart.register(ChartDataLabels);
 fillVizSelects();
 if(window.Chart){ Chart.defaults.color='#8fb3a3'; Chart.defaults.font.family="'Outfit', sans-serif"; }
-$('tabs').addEventListener('click', e => { const b=e.target.closest('.tab'); if(!b) return; scope=b.dataset.k; shown=50; renderTabs(); render(); try{localStorage.setItem('bpstecScope',scope)}catch(_){} });
+$('tabs').addEventListener('click', e => { const b=e.target.closest('.tab'); if(!b) return; scope=b.dataset.k; shown=50; renderTabs(); render(); try{localStorage.setItem('ccScope',scope)}catch(_){} });
 let tq; $('oq').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(() => { shown=50; render(); }, 200); });
 $('pq').addEventListener('input', () => renderPortfolio());
 ['q','fPrio','fCat','fWho','fAge'].forEach(id => $(id).addEventListener('input', () => { shown=50; table(); }));
@@ -750,32 +766,32 @@ async function load(){
   $('srcTxt').style.color = emptyDB ? 'var(--gold)' : '';
   $('tagTxt').textContent = 'GERENCIA DE PROYECTOS · TRANSFORMACIÓN DIGITAL · ' + (live ? 'JIRA EN VIVO' : 'JIRA '+SNAPSHOT_DATE);
   const ppl = new Set(DATA.map(i=>i.asignado).filter(x=>x!=='Sin asignar')).size; if(ppl) $('ppl').value = ppl;
-  try{ const s=localStorage.getItem('bpstecScope'); if(s && (s==='ALL'||s==='ME'||DATA.some(i=>i.proyecto_clave===s))) scope=s; }catch(_){}
+  try{ const s=localStorage.getItem('ccScope'); if(s && (s==='ALL'||s==='ME'||DATA.some(i=>i.proyecto_clave===s))) scope=s; }catch(_){}
   fillSelects(); renderTabs(); render(); renderPortfolio();
   try{ document.fonts.ready.then(()=>render()); }catch(_){}
 }
 // ── MARCA, CONFIGURACIÓN Y EXPORTACIONES ─────────────────────────────────────
 const DEF_LOGO = document.querySelector('.brandLogo').src;
-const BRAND_DEF = {empresa:'BPSTEC', gerente:'Juan C. Concepción', cargo:'Gerencia de Proyectos', jiraUser:'Juan Concepción'};
+const BRAND_DEF = {empresa:'Mi empresa', gerente:'Gerente de proyectos', cargo:'Gerencia de Proyectos', jiraUser:''};
 let BRAND = {...BRAND_DEF};
 const initials = s => String(s||'').split(/\s+/).filter(w=>/^\p{L}/u.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase() || '··';
 function applyBrand(){
   document.querySelectorAll('.brandLogo').forEach(im => im.src = BRAND.logo || DEF_LOGO);
   document.querySelectorAll('.bEmp').forEach(e => e.textContent = BRAND.empresa);
-  $('bGer').textContent = BRAND.gerente; $('bCar').textContent = BRAND.cargo; $('bIni').textContent = initials(BRAND.gerente);
+  $('bGer').textContent = BRAND.gerente; $('bCar').textContent = BRAND.cargo; $('bIni').textContent = initials(BRAND.gerente); $('fAut').textContent = BRAND.gerente;
   PM_NAME = BRAND.jiraUser || PM_NAME;
   document.title = `${BRAND.empresa} · Tablero de Transformación Digital y Proyectos`;
 }
 async function loadBrand(){
   let b = null;
   if(apiOK){ try{ const r=await fetch('api/branding',{cache:'no-store'}); if(r.ok) b=await r.json(); }catch(_){} }
-  if(!b){ try{ b=JSON.parse(localStorage.getItem('bpstecBrand')||'null'); }catch(_){} }
-  if(b && b.jiraSite){ JIRA_ROOT = 'https://' + String(b.jiraSite).replace(/^https?:\/\//,'').replace(/\/.*$/,''); JIRA = JIRA_ROOT + '/browse/'; }
+  if(!b){ try{ b=JSON.parse(localStorage.getItem('ccBrand')||'null'); }catch(_){} }
+  if(b && b.jiraSite){ JIRA_ROOT = 'https://' + String(b.jiraSite).replace(/^https?:\/\//,'').replace(/\/.*$/,''); JIRA = JIRA_ROOT + '/browse/'; $('fJira').textContent = JIRA_ROOT.slice(8); }
   BRAND = {...BRAND_DEF, ...(b||{})}; applyBrand();
 }
 // Modal
-const SECRET = ['PGPASSWORD','JIRA_API_TOKEN','SMTP_PASS'];
-const CFGK = ['PGHOST','PGPORT','PGDATABASE','PGUSER','PGPASSWORD','JIRA_SITE','JIRA_EMAIL','JIRA_API_TOKEN','JIRA_JQL','JIRA_EPIC_PROJECT','SMTP_HOST','SMTP_PORT','SMTP_SECURE','SMTP_USER','SMTP_PASS','MAIL_TO'];
+const SECRET = ['PGPASSWORD','JIRA_API_TOKEN','SMTP_PASS','ANTHROPIC_API_KEY'];
+const CFGK = ['PGHOST','PGPORT','PGDATABASE','PGUSER','PGPASSWORD','JIRA_SITE','JIRA_EMAIL','JIRA_API_TOKEN','JIRA_JQL','JIRA_EPIC_PROJECT','JIRA_FIELD_PRODUCTO','JIRA_FIELD_LIDER','SMTP_HOST','SMTP_PORT','SMTP_SECURE','SMTP_USER','SMTP_PASS','MAIL_TO','ANTHROPIC_API_KEY','ANTHROPIC_MODEL'];
 let pendingLogo;
 const cmsg = (m, bad) => { $('cfgMsg').textContent = m; $('cfgMsg').style.color = bad ? 'var(--red)' : 'var(--mint)'; };
 async function openCfg(){
@@ -783,6 +799,7 @@ async function openCfg(){
   $('cEmp').value = BRAND.empresa; $('cGer').value = BRAND.gerente; $('cCar').value = BRAND.cargo; $('cJU').value = BRAND.jiraUser;
   $('cfgLogoPrev').src = BRAND.logo || DEF_LOGO; $('cfgLogo').value = '';
   $('cfg').classList.toggle('nosrv', !apiOK);
+  if(apiOK){ try{ const e=await (await fetch('api/empresa',{cache:'no-store'})).json(); document.querySelectorAll('[data-emp]').forEach(el => el.value = e[el.dataset.emp] || ''); }catch(_){} }
   if(apiOK){ try{ const r=await fetch('api/config',{cache:'no-store'}); const c=await r.json();
     CFGK.forEach(k => { const el=$(k); if(!el) return; if(SECRET.includes(k)){ el.value=''; el.placeholder = c[k+'_SET'] ? '•••••••• (configurada; dejar en blanco para conservar)' : 'Sin configurar'; } else el.value = c[k] ?? ''; });
   }catch(e){ cmsg('No se pudo leer la configuración del servidor.', true); } }
@@ -813,9 +830,11 @@ $('cfgSave').addEventListener('click', async () => {
   try{
     if(apiOK){
       let r = await fetch('api/branding',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(nb)}); if(!r.ok) throw new Error((await r.json()).error);
+      const emp = {}; document.querySelectorAll('[data-emp]').forEach(el => emp[el.dataset.emp] = el.value.trim()); if(!emp.nombre) emp.nombre = nb.empresa;
+      r = await fetch('api/empresa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(emp)}); if(!r.ok) throw new Error((await r.json()).error);
       const body = {}; CFGK.forEach(k => { const el=$(k); if(!el) return; const v=el.value.trim(); if(SECRET.includes(k) && !v) return; body[k]=v; });
       r = await fetch('api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json(); if(!r.ok) throw new Error(j.error);
-    } else { localStorage.setItem('bpstecBrand', JSON.stringify(nb)); }
+    } else { localStorage.setItem('ccBrand', JSON.stringify(nb)); }
     BRAND = nb; applyBrand(); renderTabs(); render(); renderPortfolio(); cmsg('Configuración guardada.');
   }catch(err){ cmsg('No se pudo guardar: '+err.message, true); }
 });
@@ -863,7 +882,7 @@ async function buildPdf(){
     doc.setTextColor(...MINT); doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.text(pdfTxt('Tablero del Gerente de Transformación Digital y Proyectos'), 40, 12);
     doc.setTextColor(...MUT); doc.setFont('helvetica','normal'); doc.setFontSize(8.5);
     doc.text(pdfTxt(`${BRAND.empresa} · ${BRAND.gerente} · ${BRAND.cargo} · Vista: ${PNAME[scope]||scope}${$('oq').value?' · Filtro: '+$('oq').value:''}`), 40, 18);
-    doc.text(pdfTxt(`Generado por BPSTEC - Gerencia de Proyectos · ${today.toLocaleDateString('es-DO')}`), W-10, 12, {align:'right'}); };
+    doc.text(pdfTxt(`Generado por ${BRAND.empresa} - Gerencia de Proyectos · ${today.toLocaleDateString('es-DO')}`), W-10, 12, {align:'right'}); };
   const foot = () => { const n=doc.getNumberOfPages(); for(let p=1;p<=n;p++){ doc.setPage(p); doc.setFontSize(7.5); doc.setTextColor(...MINT);
     doc.text(pdfTxt(`Información exclusiva y de uso confidencial de ${BRAND.empresa}. Prohibida su reproducción o distribución sin autorización.`), W/2, H-6, {align:'center'});
     doc.setTextColor(...MUT); doc.text(`Página ${p} de ${n}`, W-10, H-6, {align:'right'}); doc.text(today.toLocaleDateString('es-DO'), 10, H-6); } };

@@ -1,5 +1,5 @@
 // Fondo dinámico de circuitos (original, en tonos azul tecnológico). Respeta "reducir movimiento".
-// Tema: <script src="fondo.js" data-tema="claro|oscuro"></script> (sin data-tema = azul BPSTEC)
+// Tema: <script src="fondo.js" data-tema="claro|oscuro"></script> (sin data-tema = azul corporativo)
 (() => {
   const TEMAS = {
     azul:   { g: ['#0b3a8c', '#061a4d', '#020818'], base: '#030b24', linea: '110,190,255', nodo: '150,220,255', hex: '40,110,220', anillo: '80,160,255' },

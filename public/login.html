@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#15292B">
-<title>Gestión de Proyectos Inteligente · BPSTEC</title>
+<title>Gestión de Proyectos Inteligente · {marca}</title>
 <style>
 :root{--teal:#008888;--green:#5FA037;--orange:#F08020;--red:#C2402A;--ink:#15292B;--panel:#fff;--mut:#5f7275;--line:#e1e8e8}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -26,10 +26,10 @@ main{flex:1;padding:16px 18px 30px}
 .err{color:var(--red);font-size:13px;min-height:18px;margin-top:8px}
 footer{text-align:center;font-size:11px;color:#c9dcdc;padding:14px;line-height:1.7}
 </style></head><body>
-<header><div class="hd"><span class="logoimg"><img class="logoEmp" src="logo-bpstec.png" alt="BPSTEC"></span><div><h1>Gestión de Proyectos Inteligente</h1><small>Proyectos · Soporte · Cotizaciones</small></div></div>
+<header><div class="hd"><span class="logoimg"><img class="logoEmp" src="logo.png" alt=""></span><div><h1>Gestión de Proyectos Inteligente</h1><small>Proyectos · Soporte · Cotizaciones</small></div></div>
 <div class="bar4"><span style="background:#008888"></span><span style="background:#5FA037"></span><span style="background:#F08020"></span><span style="background:#15292B"></span></div></header>
 <main><div class="login"><form class="card" id="f">
- <img class="lg-logo logoEmp" src="logo-bpstec.png" alt="BPSTEC">
+ <img class="lg-logo logoEmp" src="logo.png" alt="">
  <div class="lg-t">Bienvenido a Gestión de Proyectos Inteligente</div>
  <p class="sub">Ingresa con el correo y la clave que te asignó el administrador de tu empresa.</p>
  <label class="fld">Correo<input id="em" type="email" autocomplete="username" placeholder="correo@empresa.com" required></label>
@@ -45,7 +45,7 @@ footer{text-align:center;font-size:11px;color:#c9dcdc;padding:14px;line-height:1
  <button class="btn" id="rb">Enviar enlace</button>
  <p class="err" id="rmsg" role="status"></p>
 </form></div></main>
-<footer id="pie">BPSTEC · Gerencia de Proyectos · Uso interno</footer>
+<footer id="pie">Gerencia de Proyectos · Uso interno</footer>
 <script>
 const $=id=>document.getElementById(id);
 $('f').onsubmit=async e=>{e.preventDefault();$('msg').textContent='';$('b').disabled=true;
@@ -57,4 +57,4 @@ $('fr').onsubmit=async e=>{e.preventDefault();$('rb').disabled=true;$('rmsg').st
  try{const r=await fetch('api/auth/recuperar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('rem').value})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Error '+r.status);$('rmsg').style.color='#5FA037';$('rmsg').textContent=j.message}
  catch(x){$('rmsg').textContent=x.message}finally{$('rb').disabled=false}};
 fetch('api/empresa').then(r=>r.json()).then(e=>{if(e.logo)document.querySelectorAll('.logoEmp').forEach(i=>i.src=e.logo);if(e.nombre)$('pie').textContent=[e.nombre,e.direccion,e.telefono].filter(Boolean).join(' · ')}).catch(()=>{});
-</script><script src="fondo.js"></script></body></html>
+</script><script src="marca.js"></script><script src="fondo.js"></script></body></html>

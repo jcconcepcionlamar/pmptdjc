@@ -1,5 +1,5 @@
-// BPSTEC · Acceso por correo (código de un solo uso) y BPM de cotizaciones
-// Flujo: elaboración → aprobación BPSTEC → aprobación del cliente → prefactura → ejecución → recibido conforme → facturación → cobro
+// Acceso por correo (código de un solo uso) y BPM de cotizaciones
+// Flujo: elaboración → aprobación de la dirección → aprobación del cliente → prefactura → ejecución → recibido conforme → facturación → cobro
 // Emergencia pre-autorizada: elaboración → ejecución → prefactura → recibido conforme → facturación → cobro
 const crypto = require('crypto');
 const express = require('express');
@@ -48,9 +48,11 @@ function totales(items, pct) {
 module.exports = function bpm({ db, mailer }) {
   const r = express.Router();
   const appUrl = () => (process.env.APP_URL || 'http://localhost:3080').replace(/\/$/, '');
+  // Nombre de la marca configurado en la pantalla de empresa (nombre corto o razón social)
+  const marca = async () => { try { const e = (await db().query('SELECT nombre, nombre_corto FROM empresa WHERE id=1')).rows[0] || {}; return e.nombre_corto || e.nombre || 'Command Center'; } catch { return 'Command Center'; } };
   const send = async (to, subject, html) => {
-    try { const m = mailer(); await m.t.sendMail({ from: m.from, to, subject, html: html +
-      `<p style="color:#166c5e;font-size:12px;border-top:2px solid #166c5e;padding-top:8px">BPSTEC · Gerencia de Proyectos · Mensaje automático del Command Center.</p>` }); return true; }
+    try { const m = mailer(), mk = await marca(); await m.t.sendMail({ from: m.from, to, subject, html: html +
+      `<p style="color:#166c5e;font-size:12px;border-top:2px solid #166c5e;padding-top:8px">${esc(mk)} · Gerencia de Proyectos · Mensaje automático del Command Center.</p>` }); return true; }
     catch (e) { console.error('[correo]', e.message); return false; }
   };
 
@@ -78,7 +80,7 @@ module.exports = function bpm({ db, mailer }) {
     const codigo = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
     await db().query(`INSERT INTO login_codigos (email, codigo_hash, expira, intentos) VALUES ($1,$2, now() + interval '${CODE_MIN} minutes', 0)
       ON CONFLICT (email) DO UPDATE SET codigo_hash=EXCLUDED.codigo_hash, expira=EXCLUDED.expira, intentos=0`, [email, sha(codigo)]);
-    await send(email, `Su código de acceso BPSTEC: ${codigo}`, `<p>Hola ${esc(u.nombre)},</p><p>Su código para entrar al Command Center de BPSTEC es:</p>
+    await send(email, `Su código de acceso ${await marca()}: ${codigo}`, `<p>Hola ${esc(u.nombre)},</p><p>Su código para entrar al Command Center de ${esc(await marca())} es:</p>
       <p style="font-size:28px;font-weight:bold;letter-spacing:6px;color:#103e3b">${codigo}</p><p>Vence en ${CODE_MIN} minutos. Si no lo solicitó, ignore este correo.</p>`);
     res.json(ok);
   });
@@ -192,16 +194,18 @@ module.exports = function bpm({ db, mailer }) {
   });
 
   // ── Datos de la empresa ──────────────────────────────────────────────────
-  const CAMPOS_EMP = ['nombre', 'rnc', 'direccion', 'telefono', 'correo', 'sitio', 'contacto_nombre', 'contacto_cargo', 'contacto_telefono', 'contacto_correo'];
+  const CAMPOS_EMP = ['nombre', 'rnc', 'direccion', 'telefono', 'correo', 'sitio', 'contacto_nombre', 'contacto_cargo', 'contacto_telefono', 'contacto_correo',
+    'nombre_corto', 'gerente', 'gerente_cargo', 'jira_usuario'];
   r.get('/api/empresa', async (_q, res) => res.json((await db().query('SELECT * FROM empresa WHERE id=1')).rows[0] || {})); // pública: la usan el acceso y la página del cliente
   r.post('/api/empresa', requireRole('gerencia'), async (req, res) => {
-    const b = req.body || {}, v = CAMPOS_EMP.map(k => String(b[k] ?? '').trim().slice(0, k === 'direccion' ? 300 : 160) || null);
-    if (!v[0]) return res.status(400).json({ error: 'El nombre de la empresa es obligatorio.' });
+    // Solo se guardan los campos enviados: cotizaciones y configuración editan partes distintas de la empresa
+    const b = req.body || {}, ks = CAMPOS_EMP.filter(k => k in b), v = ks.map(k => String(b[k] ?? '').trim().slice(0, k === 'direccion' ? 300 : k === 'nombre_corto' ? 80 : 120) || null);
+    if ('nombre' in b && !v[0]) return res.status(400).json({ error: 'El nombre de la empresa es obligatorio.' });
     for (const k of ['correo', 'contacto_correo']) if (b[k] && !isEmail(b[k])) return res.status(400).json({ error: 'Correo no válido.' });
     if (b.logo && !/^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(b.logo)) return res.status(400).json({ error: 'Logo no válido: use PNG, JPG, WEBP o SVG.' });
     if (b.logo && b.logo.length > 700e3) return res.status(400).json({ error: 'El logo es muy grande (máx. 500 KB).' });
-    await db().query(`UPDATE empresa SET ${CAMPOS_EMP.map((k, i) => `${k}=$${i + 1}`).join(',')}${b.logo !== undefined ? `, logo=$${CAMPOS_EMP.length + 1}` : ''} WHERE id=1`,
-      b.logo !== undefined ? [...v, b.logo || null] : v);
+    const sets = ks.map((k, i) => `${k}=$${i + 1}`); if (b.logo !== undefined) { sets.push(`logo=$${ks.length + 1}`); v.push(b.logo || null); }
+    if (sets.length) await db().query(`UPDATE empresa SET ${sets.join(',')} WHERE id=1`, v);
     res.json({ ok: true });
   });
 
@@ -240,13 +244,13 @@ module.exports = function bpm({ db, mailer }) {
     if (e.externa) {
       const link = await enlaceCliente(c);
       const txt = c.etapa === 'aprobacion_cliente' ? 'Por favor revise y apruebe la cotización.' : 'Por favor confirme que recibió conforme el trabajo realizado.';
-      await whatsapp(c.cliente_telefono, `BPSTEC · ${c.numero} · ${c.titulo}. ${txt} Total ${money(c.total, c.moneda)}. Responda aquí: ${link}`);
-      return send(c.cliente_email, `BPSTEC · ${c.numero} · ${e.nombre}`, `<p>Estimado cliente,</p><p>${txt}</p>${head}
+      await whatsapp(c.cliente_telefono, `${await marca()} · ${c.numero} · ${c.titulo}. ${txt} Total ${money(c.total, c.moneda)}. Responda aquí: ${link}`);
+      return send(c.cliente_email, `${await marca()} · ${c.numero} · ${e.nombre}`, `<p>Estimado cliente,</p><p>${txt}</p>${head}
         <p><a href="${link}" style="background:#166c5e;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">Revisar y responder</a></p><p style="font-size:12px">El enlace vence en ${CLIENT_DAYS} días.</p>`);
     }
-    await whatsapp(e.responsable_telefono, `BPSTEC · ${c.numero} · ${c.titulo} (${c.cliente}). Pendiente: ${e.nombre}. Total ${money(c.total, c.moneda)}. Abrir: ${appUrl()}/cotizaciones.html#${c.id}`);
+    await whatsapp(e.responsable_telefono, `${await marca()} · ${c.numero} · ${c.titulo} (${c.cliente}). Pendiente: ${e.nombre}. Total ${money(c.total, c.moneda)}. Abrir: ${appUrl()}/cotizaciones.html#${c.id}`);
     if (!e.responsable_email) { console.warn(`[bpm] La etapa ${e.codigo} no tiene correo de responsable.`); return false; }
-    return send(e.responsable_email, `BPSTEC · ${c.numero} · Pendiente: ${e.nombre}`, `<p>Hola ${esc(e.responsable_nombre || '')},</p><p>Tiene una cotización pendiente de revisión, validación o aprobación.</p>${head}
+    return send(e.responsable_email, `${await marca()} · ${c.numero} · Pendiente: ${e.nombre}`, `<p>Hola ${esc(e.responsable_nombre || '')},</p><p>Tiene una cotización pendiente de revisión, validación o aprobación.</p>${head}
       <p><a href="${appUrl()}/cotizaciones.html#${c.id}" style="background:#166c5e;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">Abrir en el Command Center</a></p>`);
   }
   const evento = (id, et, accion, comentario, usuario) => db().query('INSERT INTO cotizacion_eventos (cotizacion_id,etapa,accion,comentario,usuario) VALUES ($1,$2,$3,$4,$5)',
@@ -262,7 +266,7 @@ module.exports = function bpm({ db, mailer }) {
     }
     if (accion === 'rechazar') await db().query(`UPDATE cotizaciones SET estado='rechazada', actualizado=now() WHERE id=$1`, [c.id]);
     if (accion === 'devolver') await db().query(`UPDATE cotizaciones SET etapa='elaboracion', actualizado=now() WHERE id=$1`, [c.id]);
-    await send(c.creado_por, `BPSTEC · ${c.numero} · ${accion === 'rechazar' ? 'Rechazada' : 'Devuelta para corrección'}`,
+    await send(c.creado_por, `${await marca()} · ${c.numero} · ${accion === 'rechazar' ? 'Rechazada' : 'Devuelta para corrección'}`,
       `<p>La cotización <b>${esc(c.numero)} · ${esc(c.titulo)}</b> fue ${accion === 'rechazar' ? 'rechazada' : 'devuelta a elaboración'} por ${esc(usuario)}.</p><p><b>Comentario:</b> ${esc(comentario || '—')}</p>
        <p><a href="${appUrl()}/cotizaciones.html#${c.id}">Abrir la cotización</a></p>`);
     return accion;
@@ -347,7 +351,7 @@ module.exports = function bpm({ db, mailer }) {
     if (accion === 'rechazar' && !String(req.body?.comentario || '').trim()) return res.status(400).json({ error: 'Indique el motivo.' });
     await db().query('UPDATE cliente_tokens SET usado=TRUE WHERE token_hash=$1', [sha(req.params.t)]);
     const out = await avanzar(c, accion, req.body?.comentario, `cliente:${c.cliente_email}`);
-    if (accion === 'rechazar') { const g = (await etapa('elaboracion')).responsable_email; if (g) await send(g, `BPSTEC · ${c.numero} · Rechazada por el cliente`, `<p>${esc(c.cliente)} rechazó la cotización ${esc(c.numero)}: ${esc(req.body?.comentario)}</p>`); }
+    if (accion === 'rechazar') { const g = (await etapa('elaboracion')).responsable_email; if (g) await send(g, `${await marca()} · ${c.numero} · Rechazada por el cliente`, `<p>${esc(c.cliente)} rechazó la cotización ${esc(c.numero)}: ${esc(req.body?.comentario)}</p>`); }
     res.json({ ok: true, etapa: out });
   });
 

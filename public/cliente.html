@@ -1,8 +1,8 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BPSTEC · Cotización</title><link rel="stylesheet" href="bpstec.css"></head><body>
-<div class="top"><span class="lg"><img src="logo-bpstec.png" alt="BPSTEC"></span><div><h1>BPSTEC · Cotización</h1><small>Business Processing Systems &amp; Technology</small></div></div><div class="band"></div>
+<title>{marca} · Cotización</title><link rel="stylesheet" href="bpstec.css"></head><body>
+<div class="top"><span class="lg"><img class="logoEmp" src="logo.png" alt=""></span><div><h1><span class="bEmp"></span> · Cotización</h1><small class="bRazon"></small></div></div><div class="band"></div>
 <main style="max-width:820px"><div class="card" id="box">Cargando…</div></main>
-<footer>BPSTEC · Este enlace es personal y de un solo uso.</footer>
+<footer>Este enlace es personal y de un solo uso.</footer>
 <script>
 const t=new URLSearchParams(location.search).get('t')||'', box=document.getElementById('box');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -22,8 +22,8 @@ const m=(n,c)=>c+' '+Number(n).toLocaleString('es-DO',{minimumFractionDigits:2,m
  <button class="btn danger" id="no">${recibo?'No estoy conforme':'No apruebo'}</button></p><div class="msg" id="msg" role="status"></div>`;
  const go=async accion=>{const r=await fetch('api/cliente/'+encodeURIComponent(t),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accion,comentario:document.getElementById('com').value})});const j=await r.json();
   if(!r.ok){const e=document.getElementById('msg');e.className='msg err';e.textContent=j.error;return}
-  box.innerHTML=`<h2>¡Gracias!</h2><p>Su respuesta quedó registrada${accion==='aprobar'?' y el equipo de BPSTEC continuará con el proceso':'. El equipo de BPSTEC le contactará'}.</p>`};
+  box.innerHTML=`<h2>¡Gracias!</h2><p>Su respuesta quedó registrada${accion==='aprobar'?` y el equipo de ${MARCA} continuará con el proceso`:`. El equipo de ${MARCA} le contactará`}.</p>`};
  document.getElementById('ok').onclick=()=>go('aprobar'); document.getElementById('no').onclick=()=>go('rechazar');
 })();
-fetch('api/empresa').then(r=>r.json()).then(e=>{if(e.logo)document.querySelectorAll('img[src="logo-bpstec.png"]').forEach(i=>i.src=e.logo);const f=document.querySelector('footer');if(f&&e.nombre)f.textContent=[e.nombre,e.telefono,e.correo,e.contacto_nombre&&('Contacto: '+e.contacto_nombre+(e.contacto_telefono?' '+e.contacto_telefono:''))].filter(Boolean).join(' · ')}).catch(()=>{});
-</script><script src="fondo.js"></script></body></html>
+fetch('api/empresa').then(r=>r.json()).then(e=>{if(e.logo)document.querySelectorAll('img[src="logo.png"]').forEach(i=>i.src=e.logo);const f=document.querySelector('footer');if(f&&e.nombre)f.textContent=[e.nombre,e.telefono,e.correo,e.contacto_nombre&&('Contacto: '+e.contacto_nombre+(e.contacto_telefono?' '+e.contacto_telefono:''))].filter(Boolean).join(' · ')}).catch(()=>{});
+</script><script src="marca.js"></script><script src="fondo.js"></script></body></html>

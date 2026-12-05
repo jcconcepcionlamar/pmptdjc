@@ -1,4 +1,4 @@
-# BPSTEC Command Center en el VPS: PostgreSQL + aplicación. Caddy (fuera) publica HTTPS.
+# Command Center en el VPS: PostgreSQL + aplicación (los nombres bpstec_* de la base se conservan para no perder los datos existentes). Caddy (fuera) publica HTTPS.
 services:
   db:
     image: postgres:16-alpine

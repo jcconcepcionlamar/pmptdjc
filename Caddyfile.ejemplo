@@ -1,4 +1,4 @@
 # Agregar al Caddyfile del VPS (cambiar el dominio). Caddy obtiene el certificado HTTPS solo.
-command.bpstec.do {
+command.miempresa.com {
     reverse_proxy 127.0.0.1:3080
 }

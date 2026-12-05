@@ -1,4 +1,4 @@
-// BPSTEC · Evaluación de desempeño (especificación v1.0, 2 dic 2026)
+// Evaluación de desempeño (especificación v1.0, 2 dic 2026)
 // Jira es de solo lectura. Los resultados son provisionales y requieren revisión humana; nunca se publican rankings.
 const express = require('express');
 

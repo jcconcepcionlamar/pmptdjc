@@ -1,13 +1,14 @@
-// BPSTEC · Command Center de Proyectos, Soporte y Cotizaciones · servidor web (VPS)
+// Command Center de Proyectos, Soporte y Cotizaciones · servidor web (VPS) · marca configurable (tabla empresa)
 //   Acceso: código de un solo uso enviado al correo del usuario (tabla usuarios). Cotizaciones: ver bpm.js
 //   GET  /api/issues            tickets abiertos (PostgreSQL)
 //   GET  /api/portfolio         épicas del portafolio de transformación digital
 //   GET  /api/health            diagnóstico sin credenciales
-//   GET/POST /api/branding      logo, empresa y gerente (data/branding.json)
+//   GET/POST /api/branding      logo, empresa y gerente (tabla empresa; data/branding.json se migra al arrancar)
 //   GET/POST /api/config        configuración (.env); las claves nunca se devuelven
 //   POST /api/config/test/:qué  prueba de base de datos, Jira o correo
 //   POST /api/send-report       envía por correo el PDF de gráficas y el Excel de datos
 //   POST /api/sync              sincroniza Jira -> PostgreSQL
+//   POST /api/ia/...            copiloto de IA del centro de soporte (ia.js)
 require('dotenv').config({ path: process.env.ENV_FILE || require('path').join(__dirname, '.env') }); // ENV_FILE: .env persistente fuera del código
 const fs = require('fs');
 const path = require('path');
@@ -29,7 +30,7 @@ app.use(express.json({ limit: '30mb' }));
 const B = bpm({ db, mailer: (...a) => mailer(...a) });
 app.use(B.auth);
 // Páginas: solo login y la respuesta del cliente son públicas
-const PUBLIC = new Set(['/login.html', '/cliente.html', '/logo-bpstec.png', '/bpstec.css', '/fondo.js', '/restablecer.html']);
+const PUBLIC = new Set(['/login.html', '/cliente.html', '/logo.png', '/bpstec.css', '/fondo.js', '/marca.js', '/restablecer.html']);
 app.use((req, res, next) => {
   if (req.path.startsWith('/api/') || PUBLIC.has(req.path) || req.user) return next();
   if (req.path === '/' || req.path.endsWith('.html')) return res.redirect('/login.html?r=' + encodeURIComponent(req.originalUrl));
@@ -41,6 +42,7 @@ app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res, f) =>
 // Librerías del tablero servidas desde node_modules (sin CDN)
 for (const p of ['chart.js', 'chartjs-plugin-datalabels', 'jspdf', 'jspdf-autotable', 'xlsx']) app.use(`/vendor/${p}/dist`, express.static(path.join(__dirname, 'node_modules', p, 'dist')));
 app.use('/api', (req, res, next) => (req.user ? next() : res.status(401).json({ error: 'Inicie sesión con su correo.' })));
+app.use(require('./ia')({ db, requireRole: B.requireRole }));
 
 // La configuración, la marca y el envío del informe son solo para administradores
 const localOnly = B.requireRole();
@@ -51,7 +53,7 @@ app.get('/api/issues', async (_req, res) => {
     const { rows } = await db().query(`
       SELECT clave, resumen, estado, categoria, prioridad, asignado, tipo,
              to_char(creada, 'YYYY-MM-DD') AS creada, to_char(actualizada, 'YYYY-MM-DD') AS actualizada,
-             proyecto_clave, proyecto
+             proyecto_clave, proyecto, sla_vence, sla_vencido, sla_pausa, resp_vencida, producto, lider
       FROM jira_issues WHERE abierto ORDER BY creada DESC`);
     const last = await db().query('SELECT max(ejecutado) AS t FROM sync_log');
     res.json({ issues: rows, synced_at: last.rows[0].t });
@@ -85,26 +87,28 @@ app.get('/api/health', async (_req, res) => {
 });
 
 // ── Marca: logo, empresa, gerente ───────────────────────────────────────────
-app.get('/api/branding', (_req, res) => {
-  let b = {};
-  try { if (fs.existsSync(BRAND_FILE)) b = JSON.parse(fs.readFileSync(BRAND_FILE, 'utf8')); } catch { b = {}; }
-  res.json({ ...b, jiraSite: process.env.JIRA_SITE || 'portaldeserviciosbpstec.atlassian.net' });
+const empresa = async () => (await db().query('SELECT * FROM empresa WHERE id=1')).rows[0] || {};
+app.get('/api/branding', async (_req, res) => {
+  try {
+    const e = await empresa();
+    res.json({ empresa: e.nombre_corto || e.nombre || '', gerente: e.gerente || '', cargo: e.gerente_cargo || '', jiraUser: e.jira_usuario || '', logo: e.logo || null,
+      contacto: { nombre: e.contacto_nombre, cargo: e.contacto_cargo, telefono: e.contacto_telefono, correo: e.contacto_correo }, jiraSite: process.env.JIRA_SITE || '' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
-app.post('/api/branding', localOnly, (req, res) => {
+app.post('/api/branding', localOnly, async (req, res) => {
   const b = req.body || {};
   const str = (v, n) => String(v ?? '').slice(0, n);
   if (b.logo && !/^data:image\/(png|jpeg|svg\+xml|webp);base64,[A-Za-z0-9+/=]+$/.test(b.logo)) return res.status(400).json({ error: 'Logo no válido: use PNG, JPG, SVG o WEBP.' });
   if (b.logo && b.logo.length > 2.8e6) return res.status(400).json({ error: 'El logo supera 2 MB.' });
-  const out = { empresa: str(b.empresa, 80), gerente: str(b.gerente, 80), cargo: str(b.cargo, 120), jiraUser: str(b.jiraUser, 120), logo: b.logo || null };
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(BRAND_FILE, JSON.stringify(out, null, 1));
+  await db().query('UPDATE empresa SET nombre_corto=$1, gerente=$2, gerente_cargo=$3, jira_usuario=$4, logo=$5 WHERE id=1',
+    [str(b.empresa, 80) || null, str(b.gerente, 120) || null, str(b.cargo, 120) || null, str(b.jiraUser, 120) || null, b.logo || null]);
   res.json({ ok: true });
 });
 
 // ── Configuración (.env) ────────────────────────────────────────────────────
 const KEYS = ['PGHOST', 'PGPORT', 'PGDATABASE', 'PGUSER', 'PGPASSWORD', 'JIRA_SITE', 'JIRA_EMAIL', 'JIRA_API_TOKEN', 'JIRA_JQL', 'JIRA_EPIC_PROJECT',
-  'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASS', 'MAIL_TO'];
-const SECRETS = ['PGPASSWORD', 'JIRA_API_TOKEN', 'SMTP_PASS'];
+  'JIRA_FIELD_PRODUCTO', 'JIRA_FIELD_LIDER', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASS', 'MAIL_TO', 'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL'];
+const SECRETS = ['PGPASSWORD', 'JIRA_API_TOKEN', 'SMTP_PASS', 'ANTHROPIC_API_KEY'];
 app.get('/api/config', localOnly, (_req, res) => {
   const out = {};
   for (const k of KEYS) { if (SECRETS.includes(k)) out[k + '_SET'] = !!process.env[k]; else out[k] = process.env[k] || ''; }
@@ -149,9 +153,15 @@ app.post('/api/config/test/:what', localOnly, async (req, res) => {
       return res.json({ message: `Conexión correcta: ${r.rows[0].n} tickets abiertos en la base.` });
     }
     if (req.params.what === 'jira') return res.json({ message: `Conexión correcta con Jira como ${await testJira(o)}.` });
+    if (req.params.what === 'ia') {
+      const key = o.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY; if (!key) throw new Error('Falta la clave de Anthropic.');
+      const Anthropic = require('@anthropic-ai/sdk');
+      const m = await new Anthropic({ apiKey: key }).models.retrieve(o.ANTHROPIC_MODEL || process.env.ANTHROPIC_MODEL || 'claude-opus-5-5');
+      return res.json({ message: `Clave correcta: modelo ${m.display_name || m.id} disponible.` });
+    }
     if (req.params.what === 'mail') {
       const m = mailer(o);
-      await m.t.sendMail({ from: m.from, to: m.to, subject: 'Prueba · BPSTEC Command Center', text: 'Correo de prueba enviado desde el tablero local. La configuración de envío funciona.' });
+      await m.t.sendMail({ from: m.from, to: m.to, subject: `Prueba · ${(await empresa()).nombre_corto || 'Command Center'}`, text: 'Correo de prueba enviado desde el tablero local. La configuración de envío funciona.' });
       return res.json({ message: `Correo de prueba enviado a ${m.to}.` });
     }
     res.status(404).json({ error: 'Prueba desconocida.' });
@@ -164,10 +174,10 @@ app.post('/api/send-report', localOnly, async (req, res) => {
   const b = req.body || {};
   if (!b.pdf || !b.xlsx) return res.status(400).json({ error: 'Faltan los adjuntos del informe.' });
   try {
-    const m = mailer(), fecha = String(b.fecha || new Date().toISOString().slice(0, 10)).slice(0, 10), emp = String(b.empresa || 'BPSTEC').replace(/[^\w ]/g, '').trim() || 'Empresa';
-    await m.t.sendMail({ from: m.from, to: m.to, subject: `BPSTEC Command Center · ${b.empresa || ''} · ${fecha}`,
+    const m = mailer(), fecha = String(b.fecha || new Date().toISOString().slice(0, 10)).slice(0, 10), mk = (await empresa()).nombre_corto || 'Command Center', emp = String(b.empresa || mk).replace(/[^\w ]/g, '').trim() || 'Empresa';
+    await m.t.sendMail({ from: m.from, to: m.to, subject: `${mk} · Command Center · ${b.empresa || ''} · ${fecha}`,
       html: `<p><b>${esc(b.resumen)}</b></p><p>${esc(b.operacion)}</p><p>Se adjuntan el PDF con las gráficas y el Excel con los datos.</p>
-             <p style="color:#166c5e;font-size:12px">Generado por BPSTEC – Gerencia de Proyectos · ${esc(b.gerente)}<br>Información exclusiva y de uso confidencial de ${esc(b.empresa)}. Prohibida su reproducción o distribución sin autorización.</p>`,
+             <p style="color:#166c5e;font-size:12px">Generado por ${esc(mk)} – Gerencia de Proyectos · ${esc(b.gerente)}<br>Información exclusiva y de uso confidencial de ${esc(b.empresa)}. Prohibida su reproducción o distribución sin autorización.</p>`,
       attachments: [{ filename: `${emp.replace(/ /g, '_')}_graficas_${fecha}.pdf`, content: Buffer.from(b.pdf, 'base64') },
                     { filename: `${emp.replace(/ /g, '_')}_datos_${fecha}.xlsx`, content: Buffer.from(b.xlsx, 'base64') }] });
     res.json({ message: `Informe enviado a ${m.to}.` });
@@ -191,5 +201,12 @@ app.post('/api/sync', B.requireRole('gerencia', 'lider'), async (_req, res) => {
   if (admin) await db().query(`INSERT INTO usuarios (email, nombre, rol) VALUES ($1, $2, 'admin') ON CONFLICT (email) DO NOTHING`, [admin, process.env.ADMIN_NAME || 'Administrador']);
   // Contraseña inicial del administrador (solo si aún no tiene una)
   if (admin && process.env.ADMIN_PASSWORD) await db().query('UPDATE usuarios SET clave_hash=$2 WHERE email=$1 AND clave_hash IS NULL', [admin, bpm.hashClave(process.env.ADMIN_PASSWORD)]);
-  app.listen(PORT, HOST, () => console.log(`BPSTEC Command Center en http://${HOST}:${PORT}`));
+  // Migración única: la marca vieja (data/branding.json) pasa a la tabla empresa sin pisar lo ya cargado
+  if (fs.existsSync(BRAND_FILE)) {
+    const o = JSON.parse(fs.readFileSync(BRAND_FILE, 'utf8') || '{}');
+    await db().query(`UPDATE empresa SET nombre_corto=COALESCE(nombre_corto,$1), gerente=COALESCE(gerente,$2), gerente_cargo=COALESCE(gerente_cargo,$3),
+      jira_usuario=COALESCE(jira_usuario,$4), logo=COALESCE(logo,$5) WHERE id=1`, [o.empresa || null, o.gerente || null, o.cargo || null, o.jiraUser || null, o.logo || null]);
+    fs.renameSync(BRAND_FILE, BRAND_FILE + '.migrado');
+  }
+  app.listen(PORT, HOST, () => console.log(`Command Center en http://${HOST}:${PORT}`));
 })().catch(e => { console.error('No se pudo preparar la base de datos:', e.message); process.exit(1); });

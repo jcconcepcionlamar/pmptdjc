@@ -2,7 +2,7 @@
   "name": "bpstec-command-center",
   "version": "1.0.0",
   "private": true,
-  "description": "BPSTEC Command Center: Jira (portaldeserviciosbpstec) -> PostgreSQL, acceso por correo y BPM de cotizaciones.",
+  "description": "Command Center genérico: Jira Cloud -> PostgreSQL, centro de soporte con SLA e IA, acceso por correo y BPM de cotizaciones.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -12,6 +12,7 @@
     "node": ">=18"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "chart.js": "^4.4.1",
     "chartjs-plugin-datalabels": "^2.2.0",
     "dotenv": "^16.4.5",

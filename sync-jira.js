@@ -1,4 +1,4 @@
-// Sincronización Jira (portaldeserviciosbpstec.atlassian.net) -> PostgreSQL
+// Sincronización Jira Cloud (JIRA_SITE) -> PostgreSQL
 // Uso directo:  node sync-jira.js      (también lo usa el botón "Sincronizar con Jira")
 // Credenciales: SOLO en el archivo .env (nunca en el código ni en el repositorio).
 require('dotenv').config({ path: process.env.ENV_FILE || require('path').join(__dirname, '.env') }); // ENV_FILE: .env persistente fuera del código
@@ -42,8 +42,30 @@ async function fetchJira(jql = JQL, fields = FIELDS) {
   return out;
 }
 
-const mapIssue = i => {
-  const f = i.fields;
+// Campos extra: SLA de Jira Service Management (por tipo de campo) y Producto / Líder (por id en .env o por nombre).
+// Si el sitio no tiene esos campos, quedan vacíos y el resto de la sincronización sigue igual.
+async function extraFields() {
+  const { JIRA_SITE, JIRA_EMAIL, JIRA_API_TOKEN, JIRA_FIELD_PRODUCTO, JIRA_FIELD_LIDER } = process.env;
+  const x = { producto: JIRA_FIELD_PRODUCTO || null, lider: JIRA_FIELD_LIDER || null, resol: null, resp: null };
+  try {
+    const r = await fetch(`https://${JIRA_SITE}/rest/api/3/field`, { headers: { Authorization: 'Basic ' + Buffer.from(`${JIRA_EMAIL}:${JIRA_API_TOKEN}`).toString('base64'), Accept: 'application/json' } });
+    if (!r.ok) return x;
+    for (const f of await r.json()) {
+      if (f.schema?.custom === 'com.atlassian.servicedesk:sd-sla-field') {
+        if (!x.resol && /resoluci|resolution/i.test(f.name)) x.resol = f.id;
+        if (!x.resp && /respuesta|response/i.test(f.name)) x.resp = f.id;
+      }
+      if (!x.producto && /^(producto|product)$/i.test(f.name)) x.producto = f.id;
+      if (!x.lider && /^(l[ií]der|lead|team lead)/i.test(f.name)) x.lider = f.id;
+    }
+  } catch (e) { console.warn('[sync] No se pudieron leer los campos de Jira:', e.message); }
+  return x;
+}
+const txt = v => v == null ? null : Array.isArray(v) ? (v.map(txt).filter(Boolean).join(', ') || null) : typeof v === 'object' ? (v.value || v.displayName || v.name || null) : String(v);
+const slaBreached = s => !!(s?.ongoingCycle?.breached || (s?.completedCycles || []).some(c => c.breached));
+
+const mapIssue = (i, x = {}) => {
+  const f = i.fields, sla = x.resol ? f[x.resol] : null, resp = x.resp ? f[x.resp] : null, ms = sla?.ongoingCycle?.breachTime?.epochMillis;
   return [
     i.key,
     f.summary || '',
@@ -56,13 +78,20 @@ const mapIssue = i => {
     (f.updated || '').slice(0, 10),
     f.project?.key || i.key.split('-')[0],
     f.project?.name || '',
+    ms ? new Date(ms).toISOString() : null,
+    sla ? slaBreached(sla) : null,
+    sla ? !!sla.ongoingCycle?.paused : null,
+    resp ? slaBreached(resp) : null,
+    x.producto ? txt(f[x.producto])?.slice(0, 200) ?? null : null,
+    x.lider ? txt(f[x.lider])?.slice(0, 120) ?? null : null,
   ];
 };
 
 // Reemplaza el conjunto de tickets abiertos en una transacción:
 // lo que ya no viene de Jira queda marcado como abierto = FALSE (cerrado).
 async function syncJira() {
-  const issues = await fetchJira();
+  const x = await extraFields();
+  const issues = await fetchJira(JQL, [...FIELDS, ...[x.resol, x.resp, x.producto, x.lider].filter(Boolean)]);
   // Protección: si Jira no devuelve nada (token sin permisos, JQL o sitio incorrecto) no se toca la base
   if (!issues.length) throw new Error('Jira devolvió 0 tickets: revise JIRA_SITE, los permisos del usuario del token y JIRA_JQL. La base no se modificó.');
   const c = await db().connect();
@@ -71,12 +100,14 @@ async function syncJira() {
     await c.query('UPDATE jira_issues SET abierto = FALSE WHERE abierto');
     for (const i of issues) {
       await c.query(
-        `INSERT INTO jira_issues (clave,resumen,estado,categoria,prioridad,asignado,tipo,creada,actualizada,proyecto_clave,proyecto,abierto,sincronizado)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,TRUE,now())
+        `INSERT INTO jira_issues (clave,resumen,estado,categoria,prioridad,asignado,tipo,creada,actualizada,proyecto_clave,proyecto,
+           sla_vence,sla_vencido,sla_pausa,resp_vencida,producto,lider,abierto,sincronizado)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,TRUE,now())
          ON CONFLICT (clave) DO UPDATE SET resumen=EXCLUDED.resumen, estado=EXCLUDED.estado, categoria=EXCLUDED.categoria,
            prioridad=EXCLUDED.prioridad, asignado=EXCLUDED.asignado, tipo=EXCLUDED.tipo, actualizada=EXCLUDED.actualizada,
-           proyecto_clave=EXCLUDED.proyecto_clave, proyecto=EXCLUDED.proyecto, abierto=TRUE, sincronizado=now()`,
-        mapIssue(i));
+           proyecto_clave=EXCLUDED.proyecto_clave, proyecto=EXCLUDED.proyecto, sla_vence=EXCLUDED.sla_vence, sla_vencido=EXCLUDED.sla_vencido,
+           sla_pausa=EXCLUDED.sla_pausa, resp_vencida=EXCLUDED.resp_vencida, producto=EXCLUDED.producto, lider=EXCLUDED.lider, abierto=TRUE, sincronizado=now()`,
+        mapIssue(i, x));
     }
     await c.query('INSERT INTO sync_log (origen, tickets) VALUES ($1, $2)', ['jira', issues.length]);
     await c.query('COMMIT');
@@ -133,7 +164,7 @@ async function testJira(over = {}) {
   return (await r.json()).displayName;
 }
 
-module.exports = { db, resetPool, syncJira, syncPortfolio, testJira, fetchJira };
+module.exports = { db, resetPool, syncJira, syncPortfolio, testJira, fetchJira, mapIssue };
 
 if (require.main === module) {
   (async () => { const n = await syncJira(); const e = await syncPortfolio(); return [n, e]; })()

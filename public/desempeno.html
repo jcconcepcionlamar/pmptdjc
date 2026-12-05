@@ -15,7 +15,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .pie{font-size:10px;color:var(--muted);text-align:center;border-top:1px solid var(--line);padding-top:6px;margin-top:12px}
 @media print{body>*:not(#rep){display:none!important}#rep{display:block!important}body{background:#fff!important}canvas{display:none!important}.card{box-shadow:none;border:0}.salto{page-break-before:always}}
 </style></head><body>
-<div class="top"><span class="lg"><img src="logo-bpstec.png" alt="BPSTEC"></span><div><h1>Gestión de Proyectos Inteligente · Desempeño</h1><small>Confidencial · Uso interno gerencial</small></div>
+<div class="top"><span class="lg"><img class="logoEmp" src="logo.png" alt=""></span><div><h1>Gestión de Proyectos Inteligente · Desempeño</h1><small>Confidencial · Uso interno gerencial</small></div>
 <span class="sp"></span><a href="/">Tablero</a><a href="cotizaciones.html">Cotizaciones</a><a href="cotizaciones.html#perfil">🔑 Contraseña</a><button class="lnk" id="salir">Salir</button></div><div class="band"></div>
 <main>
 <div class="aviso">Resultados provisionales para la mejora continua: requieren revisión del líder y del colaborador, no son un ranking y no deben usarse como único fundamento de decisiones laborales. Jira se consulta solo en lectura.</div>
@@ -58,7 +58,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 </main>
 
 <div id="rep"></div>
-<footer style="text-align:center;font-size:11px;color:#b9d3ff;padding:14px">BPSTEC · Tu mejor aliado! · Confidencial</footer>
+<footer style="text-align:center;font-size:11px;color:#b9d3ff;padding:14px"><span class="bEmp"></span> · Confidencial</footer>
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(u,b){const r=await fetch(u,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(r.status===401)location.href='/login.html?r=/desempeno.html';if(!r.ok)throw new Error(j.error||'Error '+r.status);return j}
@@ -107,8 +107,8 @@ async function cargarRes(){try{const l=(await api('api/desempeno/extracciones'))
 }catch(x){$('rmsg').className='msg err';$('rmsg').textContent=x.message}}
 $('selExt').onchange=cargarRes;
 
-const enc=(t,sub)=>`<div class="rep-h"><span class="lg"><img src="${EMPRESA.logo||'logo-bpstec.png'}" alt="BPSTEC"></span><div><h2>${esc(t)}</h2><div style="font-size:12px">${esc(sub)}</div></div><div class="r">Período ${RES.extraccion.desde} → ${RES.extraccion.hasta}<br>Generado ${new Date().toLocaleDateString('es-DO')}<br><b>CONFIDENCIAL</b></div></div>`;
-const pie=`<div class="pie">BPSTEC · Tu mejor aliado! · Confidencial · ${esc([EMPRESA.direccion,EMPRESA.telefono].filter(Boolean).join(' · '))} · Generado ${new Date().toLocaleString('es-DO')}</div>`;
+const enc=(t,sub)=>`<div class="rep-h"><span class="lg"><img src="${EMPRESA.logo||'logo.png'}" alt=""></span><div><h2>${esc(t)}</h2><div style="font-size:12px">${esc(sub)}</div></div><div class="r">Período ${RES.extraccion.desde} → ${RES.extraccion.hasta}<br>Generado ${new Date().toLocaleDateString('es-DO')}<br><b>CONFIDENCIAL</b></div></div>`;
+const pie=`<div class="pie">${esc(MARCA)} · Confidencial · ${esc([EMPRESA.direccion,EMPRESA.telefono].filter(Boolean).join(' · '))} · Generado ${new Date().toLocaleString('es-DO')}</div>`;
 const DIM={productividad:'Productividad y cumplimiento',valor:'Complejidad, valor y aporte',registro:'Disciplina de registro de tiempo',documentacion:'Calidad documental',plazos:'Plazos y SLA',calidad:'Calidad de entregas y retrabajo',comunicacion:'Seguimiento y comunicación'};
 function individual(e){const k=e.kpis,emp=e.empleado,site=(EMPRESA.jira_site||'');
  const cards=[['Asignados',k.asignados],['Resueltos',k.resueltos],['Tickets con registro',k.trabajados],['Horas',`${k.horas} / ${k.horas_esperadas}`],['Cobertura de horas',fmt(k.cobertura,'%'),sem(k.cobertura,95)],['Días con registro',fmt(k.disciplina,'%'),sem(k.disciplina,100)],['Registro oportuno',fmt(k.oportunidad,'%'),sem(k.oportunidad,95)],['A tiempo',fmt(k.plazos,'%'),sem(k.plazos,90)],['Cumplimiento',fmt(k.cumplimiento,'%'),sem(k.cumplimiento,90)],['Documentación',fmt(k.documentacion,'%'),sem(k.documentacion,95)],['Story Points',k.cobertura_estimacion==null||k.cobertura_estimacion===0?'No estimado':k.puntos],['Lead time (mediana)',fmt(k.lead_mediana,' días')]];
@@ -130,6 +130,6 @@ function imprimir(html){$('rep').innerHTML=html;setTimeout(()=>window.print(),30
 $('cons').onclick=()=>RES&&imprimir(consolidado());
 $('csv').onclick=()=>{if(!RES)return;const cols=['nombre','rol','equipo','lider','dias_laborables','asignados','resueltos','trabajados','pendientes_corte','vencidos_abiertos','horas','horas_esperadas','cobertura','disciplina','oportunidad','con_fecha','a_tiempo','plazos','cumplimiento','puntos','cobertura_estimacion','documentacion','lead_mediana','puntuacion','cobertura_pesos'];
  const q=v=>v==null?'':`"${String(v).replace(/"/g,'""')}"`;const rows=RES.evaluaciones.map(e=>({...e.empleado,...e.kpis,puntuacion:e.puntuacion,cobertura_pesos:e.cobertura_pesos}));
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+[cols.join(','),...rows.map(r=>cols.map(c=>q(r[c])).join(','))].join('\n')],{type:'text/csv'}));a.download=`BPSTEC_Desempeno_${RES.extraccion.desde}_${RES.extraccion.hasta}.csv`;a.click()};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+[cols.join(','),...rows.map(r=>cols.map(c=>q(r[c])).join(','))].join('\n')],{type:'text/csv'}));a.download=`${MARCA.replace(/\W+/g,'_')}_Desempeno_${RES.extraccion.desde}_${RES.extraccion.hasta}.csv`;a.click()};
 cargarRes();
-</script><script src="fondo.js"></script></body></html>
+</script><script src="marca.js"></script><script src="fondo.js"></script></body></html>

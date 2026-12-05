@@ -1,9 +1,8 @@
 SET client_encoding = 'UTF8';
--- VIMA FOODS · Command Center IT · Esquema PostgreSQL
--- IT VIMA – Gerencia de Proyectos
+-- Command Center de Proyectos, Soporte y Cotizaciones · Esquema PostgreSQL (idempotente: se aplica al arrancar)
 
 CREATE TABLE IF NOT EXISTS jira_issues (
-  clave           VARCHAR(40)  PRIMARY KEY,           -- p. ej. VIMAITSER-3200
+  clave           VARCHAR(40)  PRIMARY KEY,           -- p. ej. PSA-10153
   resumen         TEXT         NOT NULL,
   estado          VARCHAR(80)  NOT NULL,              -- nombre del estado en Jira
   categoria       VARCHAR(40)  NOT NULL,              -- Por hacer / En curso / Listo
@@ -56,7 +55,7 @@ CREATE TABLE IF NOT EXISTS jira_epics (
   sincronizado TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
--- ═════════ Acceso por correo y BPM de cotizaciones (BPSTEC) ═════════
+-- ═════════ Acceso por correo y BPM de cotizaciones ═════════
 CREATE TABLE IF NOT EXISTS usuarios (
   email     VARCHAR(160) PRIMARY KEY,                 -- siempre en minúsculas
   nombre    VARCHAR(120) NOT NULL,
@@ -80,14 +79,14 @@ CREATE TABLE IF NOT EXISTS etapas (
   activa             BOOLEAN NOT NULL DEFAULT TRUE
 );
 INSERT INTO etapas (codigo, nombre, orden, responsable_nombre, externa) VALUES
- ('elaboracion','Elaboración de la cotización',1,'Gerencia de Proyectos (Juan Carlos)',FALSE),
- ('aprobacion_bpstec','Aprobación BPSTEC',2,'Dirección General BPSTEC (Wagner/Yusepiz)',FALSE),
+ ('elaboracion','Elaboración de la cotización',1,'Gerencia de Proyectos',FALSE),
+ ('aprobacion_bpstec','Aprobación de la dirección',2,'Dirección General',FALSE),
  ('aprobacion_cliente','Aprobación del cliente',3,'Cliente',TRUE),
- ('prefactura','Prefactura firmada',4,'Facturación (Kelvin Morel)',FALSE),
- ('ejecucion','Ejecución del trabajo',5,'Líder responsable (Laura / Yudermi)',FALSE),
+ ('prefactura','Prefactura firmada',4,'Facturación',FALSE),
+ ('ejecucion','Ejecución del trabajo',5,'Líder responsable',FALSE),
  ('recibido_conforme','Recibido conforme del cliente',6,'Cliente',TRUE),
- ('facturacion','Facturación e-CF',7,'Facturación (Kelvin Morel)',FALSE),
- ('cobro','Seguimiento, cobro y recibo',8,'Facturación (Kelvin Morel)',FALSE)
+ ('facturacion','Facturación e-CF',7,'Facturación',FALSE),
+ ('cobro','Seguimiento, cobro y recibo',8,'Facturación',FALSE)
 ON CONFLICT (codigo) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS cotizaciones (
@@ -133,14 +132,19 @@ ALTER TABLE sesiones ADD CONSTRAINT sesiones_email_fkey FOREIGN KEY (email) REFE
 -- Datos de la empresa (encabezado de cotizaciones, página del cliente y acceso)
 CREATE TABLE IF NOT EXISTS empresa (
   id INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
-  nombre VARCHAR(160) NOT NULL DEFAULT 'BPSTEC', rnc VARCHAR(20), direccion VARCHAR(300), telefono VARCHAR(30), correo VARCHAR(160), sitio VARCHAR(160),
+  nombre VARCHAR(160) NOT NULL DEFAULT 'Mi empresa', rnc VARCHAR(20), direccion VARCHAR(300), telefono VARCHAR(30), correo VARCHAR(160), sitio VARCHAR(160),
   logo TEXT, contacto_nombre VARCHAR(120), contacto_cargo VARCHAR(120), contacto_telefono VARCHAR(30), contacto_correo VARCHAR(160)
 );
-INSERT INTO empresa (id, nombre) VALUES (1, 'Business Processing Systems & Technology (BPSTEC)') ON CONFLICT (id) DO NOTHING;
--- Datos iniciales de BPSTEC (solo rellena lo vacío; luego se editan en la pantalla)
+INSERT INTO empresa (id, nombre) VALUES (1, 'Mi empresa') ON CONFLICT (id) DO NOTHING;
 ALTER TABLE empresa ALTER COLUMN telefono TYPE VARCHAR(60), ALTER COLUMN contacto_telefono TYPE VARCHAR(60);
-UPDATE empresa SET direccion = 'Plaza Aspen, La Vega, Rep. Dom.' WHERE id = 1 AND direccion IS NULL;
-UPDATE empresa SET telefono = '(809) 735-6708 · (829) 745-4777' WHERE id = 1 AND telefono IS NULL;
+-- Marca única: nombre corto, gerente a cargo y su usuario de Jira (antes en data/branding.json)
+ALTER TABLE empresa ADD COLUMN IF NOT EXISTS nombre_corto VARCHAR(80), ADD COLUMN IF NOT EXISTS gerente VARCHAR(120),
+  ADD COLUMN IF NOT EXISTS gerente_cargo VARCHAR(120), ADD COLUMN IF NOT EXISTS jira_usuario VARCHAR(120);
+
+-- ── Centro de soporte: SLA y clasificación de cada ticket (Jira Service Management) ──
+ALTER TABLE jira_issues ADD COLUMN IF NOT EXISTS sla_vence TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS sla_vencido BOOLEAN,
+  ADD COLUMN IF NOT EXISTS sla_pausa BOOLEAN, ADD COLUMN IF NOT EXISTS resp_vencida BOOLEAN,
+  ADD COLUMN IF NOT EXISTS producto VARCHAR(200), ADD COLUMN IF NOT EXISTS lider VARCHAR(120);
 
 -- ── Evaluación de desempeño (solo lectura de Jira; resultados provisionales sujetos a revisión humana) ──
 CREATE TABLE IF NOT EXISTS des_empleados (
