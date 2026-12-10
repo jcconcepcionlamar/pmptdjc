@@ -835,7 +835,8 @@ $('cfgSave').addEventListener('click', async () => {
       const body = {}; CFGK.forEach(k => { const el=$(k); if(!el) return; const v=el.value.trim(); if(SECRET.includes(k) && !v) return; body[k]=v; });
       r = await fetch('api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json(); if(!r.ok) throw new Error(j.error);
     } else { localStorage.setItem('ccBrand', JSON.stringify(nb)); }
-    BRAND = nb; applyBrand(); renderTabs(); render(); renderPortfolio(); cmsg('Configuración guardada.');
+    BRAND = nb; applyBrand(); renderTabs(); render(); renderPortfolio();
+    if(apiOK) cmsg('Configuración guardada.'); else cmsg('Sin conexión con el servidor: solo se guardó en este navegador, no los tokens.', true);
   }catch(err){ cmsg('No se pudo guardar: '+err.message, true); }
 });
 document.querySelectorAll('[data-test]').forEach(b => b.addEventListener('click', async () => {

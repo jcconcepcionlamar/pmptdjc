@@ -1,7 +1,7 @@
 // Sincronización Jira Cloud (JIRA_SITE) -> PostgreSQL
 // Uso directo:  node sync-jira.js      (también lo usa el botón "Sincronizar con Jira")
 // Credenciales: SOLO en el archivo .env (nunca en el código ni en el repositorio).
-require('dotenv').config({ path: process.env.ENV_FILE || require('path').join(__dirname, '.env') }); // ENV_FILE: .env persistente fuera del código
+require('./env'); // ENV_FILE: .env persistente fuera del código
 const { Pool } = require('pg');
 
 const mkPool = () => new Pool({
@@ -16,11 +16,13 @@ const db = () => pool;
 // Recrea la conexión cuando cambian los datos de la base desde la pantalla de configuración
 function resetPool() { const old = pool; pool = mkPool(); old.end().catch(() => {}); }
 
-const JQL = process.env.JIRA_JQL || 'statusCategory != Done ORDER BY created DESC';
+const jql0 = () => process.env.JIRA_JQL || 'statusCategory != Done ORDER BY created DESC';
+// Acepta el sitio pegado como URL completa
+const host = s => String(s || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
 const FIELDS = ['summary', 'status', 'priority', 'assignee', 'project', 'issuetype', 'created', 'updated'];
 
 // Descarga todas las páginas del buscador de Jira Cloud (API v3, paginación por nextPageToken)
-async function fetchJira(jql = JQL, fields = FIELDS) {
+async function fetchJira(jql = jql0(), fields = FIELDS) {
   const { JIRA_SITE, JIRA_EMAIL, JIRA_API_TOKEN } = process.env;
   if (!JIRA_SITE || !JIRA_EMAIL || !JIRA_API_TOKEN) {
     throw new Error('Faltan JIRA_SITE, JIRA_EMAIL o JIRA_API_TOKEN en el archivo .env');
@@ -29,7 +31,7 @@ async function fetchJira(jql = JQL, fields = FIELDS) {
   const out = [];
   let nextPageToken;
   do {
-    const r = await fetch(`https://${JIRA_SITE}/rest/api/3/search/jql`, {
+    const r = await fetch(`https://${host(JIRA_SITE)}/rest/api/3/search/jql`, {
       method: 'POST',
       headers: { Authorization: auth, Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({ jql, fields, maxResults: 100, nextPageToken }),
@@ -48,7 +50,7 @@ async function extraFields() {
   const { JIRA_SITE, JIRA_EMAIL, JIRA_API_TOKEN, JIRA_FIELD_PRODUCTO, JIRA_FIELD_LIDER } = process.env;
   const x = { producto: JIRA_FIELD_PRODUCTO || null, lider: JIRA_FIELD_LIDER || null, resol: null, resp: null };
   try {
-    const r = await fetch(`https://${JIRA_SITE}/rest/api/3/field`, { headers: { Authorization: 'Basic ' + Buffer.from(`${JIRA_EMAIL}:${JIRA_API_TOKEN}`).toString('base64'), Accept: 'application/json' } });
+    const r = await fetch(`https://${host(JIRA_SITE)}/rest/api/3/field`, { headers: { Authorization: 'Basic ' + Buffer.from(`${JIRA_EMAIL}:${JIRA_API_TOKEN}`).toString('base64'), Accept: 'application/json' } });
     if (!r.ok) return x;
     for (const f of await r.json()) {
       if (f.schema?.custom === 'com.atlassian.servicedesk:sd-sla-field') {
@@ -91,7 +93,7 @@ const mapIssue = (i, x = {}) => {
 // lo que ya no viene de Jira queda marcado como abierto = FALSE (cerrado).
 async function syncJira() {
   const x = await extraFields();
-  const issues = await fetchJira(JQL, [...FIELDS, ...[x.resol, x.resp, x.producto, x.lider].filter(Boolean)]);
+  const issues = await fetchJira(jql0(), [...FIELDS, ...[x.resol, x.resp, x.producto, x.lider].filter(Boolean)]);
   // Protección: si Jira no devuelve nada (token sin permisos, JQL o sitio incorrecto) no se toca la base
   if (!issues.length) throw new Error('Jira devolvió 0 tickets: revise JIRA_SITE, los permisos del usuario del token y JIRA_JQL. La base no se modificó.');
   const c = await db().connect();
@@ -159,7 +161,7 @@ async function syncPortfolio() {
 async function testJira(over = {}) {
   const site = over.JIRA_SITE || process.env.JIRA_SITE, email = over.JIRA_EMAIL || process.env.JIRA_EMAIL, token = over.JIRA_API_TOKEN || process.env.JIRA_API_TOKEN;
   if (!site || !email || !token) throw new Error('Faltan el sitio, el correo o el token de Jira.');
-  const r = await fetch(`https://${site}/rest/api/3/myself`, { headers: { Authorization: 'Basic ' + Buffer.from(`${email}:${token}`).toString('base64'), Accept: 'application/json' } });
+  const r = await fetch(`https://${host(site)}/rest/api/3/myself`, { headers: { Authorization: 'Basic ' + Buffer.from(`${email}:${token}`).toString('base64'), Accept: 'application/json' } });
   if (!r.ok) throw new Error(`Jira respondió ${r.status}: revise el correo, el token y el sitio.`);
   return (await r.json()).displayName;
 }

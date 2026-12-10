@@ -9,7 +9,7 @@
 //   POST /api/send-report       envía por correo el PDF de gráficas y el Excel de datos
 //   POST /api/sync              sincroniza Jira -> PostgreSQL
 //   POST /api/ia/...            copiloto de IA del centro de soporte (ia.js)
-require('dotenv').config({ path: process.env.ENV_FILE || require('path').join(__dirname, '.env') }); // ENV_FILE: .env persistente fuera del código
+const envFile = require('./env'); // ENV_FILE: .env persistente fuera del código
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
@@ -117,8 +117,8 @@ app.get('/api/config', localOnly, (_req, res) => {
 function writeEnv(changes) {
   const lines = fs.existsSync(ENV_FILE) ? fs.readFileSync(ENV_FILE, 'utf8').split(/\r?\n/) : [];
   const seen = new Set();
-  const out = lines.map(l => { const m = l.match(/^\s*([A-Z_]+)\s*=/); if (m && m[1] in changes) { seen.add(m[1]); return `${m[1]}=${changes[m[1]]}`; } return l; });
-  for (const [k, v] of Object.entries(changes)) if (!seen.has(k)) out.push(`${k}=${v}`);
+  const out = lines.map(l => { const m = l.match(/^\s*([A-Z_]+)\s*=/); if (m && m[1] in changes) { seen.add(m[1]); return `${m[1]}=${envFile.quote(changes[m[1]])}`; } return l; });
+  for (const [k, v] of Object.entries(changes)) if (!seen.has(k)) out.push(`${k}=${envFile.quote(v)}`);
   fs.writeFileSync(ENV_FILE, out.join('\n'));
 }
 app.post('/api/config', localOnly, (req, res) => {
