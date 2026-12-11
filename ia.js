@@ -1,5 +1,6 @@
 // Copiloto de operaciones (Claude, solo lectura). El servidor arma los prompts con datos de PostgreSQL y Jira:
-// el navegador solo envía claves de tickets y cifras cortas, nunca un prompt libre.
+// el navegador envía claves de tickets, cifras cortas o una pregunta de hasta 500 caracteres.
+//   POST /api/ia/preguntar    { pregunta } -> { texto }   (asistente del tablero)
 //   POST /api/ia/brief        { keys:[...], indicadores:"...", carga:"...", filtros:"..." } -> { texto }
 //   POST /api/ia/ticket/:key  -> { texto, ticket:{ resumen, desc_len, adjuntos } }
 const express = require('express');
@@ -38,6 +39,26 @@ module.exports = function ia({ db, requireRole }) {
         `Prepara el brief operativo de hoy (${new Date().toLocaleDateString('es-DO')}) para la reunión diaria del equipo de soporte, máximo 320 palabras, con estas secciones: ` +
         `1) Situación en una frase; 2) Riesgos de SLA (cita claves); 3) Bloqueos y tickets sin dueño; 4) Carga del equipo; 5) Acciones para hoy con responsable sugerido (rol, o nombre si aparece en los datos).\n\n` +
         `Filtros: ${cut(b.filtros, 300) || 'ninguno'}\nIndicadores:\n${cut(b.indicadores, 800)}\nCarga: ${cut(b.carga, 600)}\nTop ${rows.length} por riesgo:\n${top}`);
+      res.json({ texto });
+    } catch (err) { fail(res, err); }
+  });
+
+  r.post('/api/ia/preguntar', requireRole('gerencia', 'lider'), async (req, res) => {
+    try {
+      const pregunta = cut(req.body?.pregunta, 500).trim();
+      if (!pregunta) return res.status(400).json({ error: 'Escriba una pregunta.' });
+      const { rows } = await db().query(`SELECT clave, resumen, asignado, estado, prioridad, sla_vence, sla_vencido, sla_pausa,
+        (current_date - creada) AS dias FROM jira_issues WHERE abierto
+        ORDER BY sla_vencido DESC NULLS LAST, (prioridad IN ('Highest','High')) DESC, creada`);
+      const epicas = (await db().query('SELECT resumen, estado, asignado, hechas, total, bloqueadas, vence FROM jira_epics WHERE abierta ORDER BY vence NULLS LAST LIMIT 40')).rows;
+      if (!rows.length && !epicas.length) return res.status(400).json({ error: 'Todavía no hay datos: sincronice con Jira primero.' });
+      const por = campo => Object.entries(rows.reduce((a, t) => (a[t[campo]] = (a[t[campo]] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1]).slice(0, 15).map(p => p.join(': ')).join(', ');
+      const tickets = rows.slice(0, 60).map(t => `${t.clave} | ${cut(t.resumen, 80)} | ${t.asignado} | ${t.estado} | ${t.prioridad} | SLA: ${sla(t)} | ${t.dias} d`).join('\n');
+      const iniciativas = epicas.map(e => `${cut(e.resumen, 70)} | ${e.estado} | ${e.asignado} | ${e.hechas}/${e.total} tareas | bloqueadas ${e.bloqueadas} | vence ${e.vence ? new Date(e.vence).toISOString().slice(0, 10) : '—'}`).join('\n');
+      const mk = await marca();
+      const texto = await claude(`Eres el asistente de gestión de proyectos y soporte de ${mk}. Respondes en español, breve, en texto plano sin markdown. Usas solo los datos dados; si no alcanzan, dilo.`,
+        `Hoy es ${new Date().toLocaleDateString('es-DO')}.\nTickets abiertos: ${rows.length}\nPor responsable: ${por('asignado')}\nPor prioridad: ${por('prioridad')}\n` +
+        `Los ${Math.min(rows.length, 60)} de mayor riesgo:\n${tickets}\nIniciativas activas:\n${iniciativas}\n\nPregunta: ${pregunta}`);
       res.json({ texto });
     } catch (err) { fail(res, err); }
   });

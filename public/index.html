@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gestión de Proyectos Inteligente</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@400;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: sala de control nocturna de la empresa: cifras grandes, señales claras, cero relleno.
    IDEA: el informe timbrado de la empresa llevado a una consola de mando en vivo.
@@ -27,8 +27,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;fl
 .brand{display:flex;align-items:center;gap:16px}
 .badge-logo{height:56px;min-width:56px;padding:6px 10px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 24px rgba(127,211,176,.35)}
 .badge-logo img{height:44px;width:auto;display:none}
-.badge-logo .wm{font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;font-size:24px;color:var(--vima);letter-spacing:1px;line-height:1}
-.brand h1{font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;font-size:28px;letter-spacing:2px;color:var(--mint);line-height:1}
+.badge-logo .wm{font-family:'Outfit',Impact,'Arial Narrow',sans-serif;font-size:24px;color:var(--vima);letter-spacing:1px;line-height:1}
+.brand h1{font-family:'Outfit',Impact,'Arial Narrow',sans-serif;font-size:28px;letter-spacing:2px;color:var(--mint);line-height:1}
 .brand p{font-size:11px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-top:4px}
 .hr{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-end}
 .gen{text-align:right;font-size:11px;color:var(--muted)}.gen b{display:block;color:var(--mint);font-size:12px;font-weight:600}
@@ -38,7 +38,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;fl
 .live.snap{background:var(--gold-dim);border-color:var(--gold);color:var(--gold)}.live.snap i{background:var(--gold);animation:none}
 /* hero */
 .hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end;margin-bottom:22px}
-.hero h2{font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;font-size:clamp(30px,4vw,50px);letter-spacing:1.5px;line-height:1.02;text-wrap:balance}
+.hero h2{font-family:'Outfit',Impact,'Arial Narrow',sans-serif;font-size:clamp(30px,4vw,50px);letter-spacing:1.5px;line-height:1.02;text-wrap:balance}
 .hero h2 em{font-style:normal;color:var(--mint)}.hero h2 .w{color:var(--orange)}
 .hero p{color:var(--muted);margin-top:8px;max-width:90ch;font-size:15px}
 .syncbox{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
@@ -61,11 +61,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;fl
 .kpi::before{content:'';position:absolute;inset:0 0 auto 0;height:3px;background:var(--k);box-shadow:0 0 14px var(--k)}
 .kpi::after{content:'';position:absolute;right:-40px;top:-40px;width:120px;height:120px;border-radius:50%;background:var(--k);opacity:.07}
 .kpi .l{font-size:11px;text-transform:uppercase;letter-spacing:1.4px;color:var(--muted)}
-.kpi .v{font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;font-size:46px;line-height:1;color:var(--k);margin:8px 0 4px;text-shadow:0 0 22px color-mix(in srgb,var(--k) 45%,transparent)}
+.kpi .v{font-family:'Outfit',Impact,'Arial Narrow',sans-serif;font-size:46px;line-height:1;color:var(--k);margin:8px 0 4px;text-shadow:0 0 22px color-mix(in srgb,var(--k) 45%,transparent)}
 .kpi .s{font:11px 'JetBrains Mono',monospace;color:var(--dim)}
 .kpi .m{height:4px;background:var(--surface2);border-radius:2px;margin-top:10px;overflow:hidden}.kpi .m i{display:block;height:100%;background:var(--k);border-radius:2px}
 /* sections */
-.st{font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;font-size:22px;letter-spacing:2px;margin:30px 0 14px;display:flex;align-items:center;gap:10px}
+.st{font-family:'Outfit',Impact,'Arial Narrow',sans-serif;font-size:22px;letter-spacing:2px;margin:30px 0 14px;display:flex;align-items:center;gap:10px}
 .st::before{content:'';width:4px;height:22px;background:var(--mint);border-radius:2px;box-shadow:0 0 10px var(--mint)}
 .grid{display:grid;gap:16px}
 .g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
@@ -93,7 +93,7 @@ input[type=number]{width:6.5em}input:focus,select:focus{border-color:var(--mint)
 .ph .n{font:10px 'JetBrains Mono';color:var(--dim);letter-spacing:2px;text-transform:uppercase}
 .ph .t{font-weight:600;font-size:14px;margin:4px 0}
 .ph .d{font:11px 'JetBrains Mono';color:var(--muted)}
-.ph .k{font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;font-size:42px;color:var(--c);line-height:1.1;text-shadow:0 0 18px color-mix(in srgb,var(--c) 40%,transparent)}
+.ph .k{font-family:'Outfit',Impact,'Arial Narrow',sans-serif;font-size:42px;color:var(--c);line-height:1.1;text-shadow:0 0 18px color-mix(in srgb,var(--c) 40%,transparent)}
 .ph .i{font-size:11.5px;color:var(--dim);line-height:1.7}.ph .i b{color:var(--text)}
 /* tables */
 .tw{overflow-x:auto}
@@ -175,7 +175,7 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opac
 .pil .top{display:flex;justify-content:space-between;gap:10px;align-items:center}
 .pil .nm{font-weight:600;font-size:14px;line-height:1.25}.pil .ic{font:700 11px 'JetBrains Mono';color:var(--c);letter-spacing:1.5px;margin-bottom:4px}
 .pil svg{width:74px;height:74px;flex:none}
-.pil .st2{display:flex;gap:14px;margin-top:10px;font:11px 'JetBrains Mono';color:var(--dim);flex-wrap:wrap}.pil .st2 b{color:var(--text);font-size:14px;display:block;font-family:'Bebas Neue',Impact,sans-serif;letter-spacing:1px}
+.pil .st2{display:flex;gap:14px;margin-top:10px;font:11px 'JetBrains Mono';color:var(--dim);flex-wrap:wrap}.pil .st2 b{color:var(--text);font-size:14px;display:block;font-family:'Outfit',Impact,sans-serif;letter-spacing:1px}
 .pil .x{margin-top:8px;font-size:11.5px;color:var(--muted)}
 .g2x{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
 @media(max-width:1000px){.g2x{grid-template-columns:1fr}}
@@ -202,7 +202,7 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opac
 .modal[hidden]{display:none}
 .mbox{width:min(720px,100%);max-height:92vh;display:flex;flex-direction:column;background:linear-gradient(160deg,#0f2e22,#0a2219);border:1px solid var(--border2);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 40px rgba(127,211,176,.12)}
 .mhead{display:flex;justify-content:space-between;align-items:center;padding:18px 22px;border-bottom:1px solid var(--border)}
-.mhead h2{font-family:'Bebas Neue',Impact,sans-serif;letter-spacing:2px;font-size:24px;color:var(--mint)}
+.mhead h2{font-family:'Outfit',Impact,sans-serif;letter-spacing:2px;font-size:24px;color:var(--mint)}
 .x{background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer;min-width:40px;min-height:40px}
 .mtabs{display:flex;gap:4px;padding:0 16px;border-bottom:1px solid var(--border);overflow-x:auto}
 .mtabs button{flex:none;background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:12px 12px;font:500 13px 'Outfit';cursor:pointer}
@@ -225,37 +225,97 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opac
  .row{grid-template-columns:minmax(0,7.5em) minmax(0,1fr) 2.6em}
  .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--border)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--dim)}.stack td:empty{display:none}.sum{white-space:normal}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ── Interfaz compacta (2026-12): una barra, un menú y el asistente ── */
+:root{--bg:#0c151d;--surface:#13202b;--surface2:#1a2b38;--border:#243a4a;--border2:#34536a;
+ --mint:#56d3a4;--mint-dim:rgba(86,211,164,.12);--gold:#f2994a;--orange:#f2994a;--text:#eaf2f6;--muted:#a3b8c6;--dim:#7691a2;--r:12px}
+body::before,body::after,.scan,.card h3::before,.st::before,.kpi::after,.ai::before{display:none}
+.wrap{max-width:1320px;padding-bottom:32px}
+header{position:sticky;top:0;z-index:20;flex-wrap:nowrap;gap:14px;padding:10px 0;margin-bottom:10px;border-bottom:1px solid var(--border);background:var(--bg)}
+.brand{gap:10px;text-decoration:none;color:var(--text);flex:none}
+.brand img{height:34px;width:auto;background:#fff;border-radius:8px;padding:4px 6px}
+.brand h1{font:600 16px 'Outfit',sans-serif;letter-spacing:0;color:var(--text)}
+.nav{display:flex;gap:2px;overflow-x:auto;flex:1 1 auto}
+.nav a{flex:none;color:var(--muted);text-decoration:none;padding:8px 12px;border-radius:8px;font-weight:500}
+.nav a:hover{background:var(--surface);color:var(--text)}.nav a[aria-current]{background:var(--surface2);color:var(--text)}
+.acts{display:flex;gap:8px;align-items:center;flex:none}
+.ib{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font:500 13px 'Outfit';cursor:pointer}
+.ib:hover{border-color:var(--mint)}.ib:disabled{opacity:.6;cursor:wait}.ib[hidden]{display:none}
+.ib.ai-btn{border:0;background:linear-gradient(120deg,#56d3a4,#4cc3f0);color:#04202b;font-weight:600}
+.menu{position:relative}.menu summary{list-style:none;cursor:pointer;border-radius:50%}.menu summary::-webkit-details-marker{display:none}
+.menu .av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:600 13px 'Outfit';background:var(--surface2);border:1px solid var(--border2);color:var(--mint)}
+.pop{position:absolute;right:0;top:46px;min-width:230px;display:grid;padding:6px;background:var(--surface);border:1px solid var(--border2);border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.5);z-index:30}
+.pop .who{padding:8px 10px 10px;border-bottom:1px solid var(--border);margin-bottom:4px;font-size:12px;color:var(--muted)}.pop .who b{display:block;color:var(--text);font-size:13px}
+.pop a,.pop button{display:block;text-align:left;background:none;border:0;border-radius:8px;padding:9px 10px;color:var(--text);font:400 13px 'Outfit';cursor:pointer;text-decoration:none;width:100%}
+.pop a:hover,.pop button:hover{background:var(--surface2)}.pop [hidden]{display:none}
+.status{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;font-size:12px;color:var(--dim)}
+.status .src,.status .sc{font:12px 'Outfit';text-align:left;max-width:none}.status .mono{margin-left:auto;font:12px 'Outfit'}
+.live{font:600 11px 'Outfit';letter-spacing:0;padding:2px 10px}
+.hero,.card,.kpi,.ph,.rec,.pil{background:var(--surface);backdrop-filter:none;box-shadow:none}
+.hero{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:18px 22px;margin-bottom:20px;border-radius:var(--r)}
+.hero::after{display:none}
+.hero h2{font-size:clamp(20px,2.2vw,27px);font-weight:600;letter-spacing:0;line-height:1.25}
+.hero p{font-size:13.5px}.tagai{display:none}
+.gauge,.gauge svg{width:150px}.gauge svg{height:95px}
+.st{font-size:18px;font-weight:600;letter-spacing:0;margin:26px 0 10px}
+.card{padding:16px}.card h3,.ai h3{font:600 13px 'Outfit';text-transform:none;letter-spacing:0}
+.card:hover{box-shadow:none}.kpi:hover,.ph:hover,.pil:hover{transform:none}
+.kpi::before,.pil::before{box-shadow:none}.kpi .v,.ph .k{font-weight:600;text-shadow:none}.kpi .v{font-size:32px}
+.kpi .l,th,.assume label,.gauge .gl{text-transform:none;letter-spacing:0;font-size:12px}
+.sbar input{background-color:var(--surface)}
+footer{border-top:1px solid var(--border);background:none}
+/* configuración */
+.mhead,.mtabs,.mfoot{flex:none}
+.mbox{background:var(--surface);box-shadow:0 30px 80px rgba(0,0,0,.6);max-height:min(92vh,720px)}
+.mhead{padding:12px 18px}.mhead h2{font:600 17px 'Outfit';letter-spacing:0;color:var(--text)}
+.mtabs{padding:8px 12px;gap:4px}.mtabs button{border:0;border-radius:8px;padding:8px 12px}.mtabs button[aria-selected=true]{background:var(--surface2);color:var(--text)}
+.mbody{min-height:0;padding:14px 18px;align-content:start}.mfoot{padding:10px 18px}
+.fl{text-transform:none;letter-spacing:0;font-size:12.5px}
+.mbody .mini{justify-self:start;min-height:36px;padding:6px 14px}
+.hint{font-size:12.5px;color:var(--muted)}.hint a{color:var(--mint)}
+.adv{display:grid;gap:12px}.adv summary{cursor:pointer;color:var(--muted);font-size:13px}.adv[open] summary{margin-bottom:12px}.adv .fl{margin-bottom:10px}
+/* asistente */
+.drawer{position:fixed;inset:0 0 0 auto;width:min(420px,100%);z-index:40;display:flex;flex-direction:column;gap:12px;padding:16px;background:var(--surface);border-left:1px solid var(--border2);box-shadow:-20px 0 60px rgba(0,0,0,.45)}
+.drawer[hidden]{display:none}.drawer h2{font:600 16px 'Outfit'}
+.drawer .dh{display:flex;justify-content:space-between;align-items:center}
+#aiOut{flex:1 1 0;min-height:0;overflow:auto;white-space:pre-wrap;font-size:13.5px;line-height:1.6;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px}
+#aiOut:empty::before{content:'Pregunte sobre sus tickets y proyectos. Las respuestas usan los datos sincronizados de Jira.';color:var(--dim)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{font:400 12.5px 'Outfit';background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:16px;padding:6px 12px;cursor:pointer}.chips button:hover{border-color:var(--mint)}
+.drawer form{display:flex;gap:8px;align-items:flex-end}.drawer textarea{flex:1;min-width:0;resize:none;font:14px 'Outfit';background:var(--bg);color:var(--text);border:1px solid var(--border2);border-radius:10px;padding:10px}
+@media(max-width:860px){header{flex-wrap:wrap;position:static}.nav{order:3;flex-basis:100%}.acts{margin-left:auto}.brand h1{display:none}.hero{grid-template-columns:1fr}.status .mono{margin-left:0}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=(c.closest('table').rows[0].cells[i]?.textContent||'').replace(/ [↑↓↕]$/,'')}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <div class="wrap">
 <header>
- <div class="brand">
-  <div class="logo"><img class="brandLogo" alt="Logo de la empresa" src="logo.png"></div>
-  <div><h1>Gestión de Proyectos Inteligente</h1><p>Portafolio de transformación · proyectos IT · operación · <span class="bEmp"></span></p></div>
- </div>
- <div class="hr">
-  <div class="pm"><span class="av" id="bIni">··</span><span><b id="bGer"></b><span id="bCar"></span></span></div>
-  <span class="live" id="live"><i></i><span id="liveTxt">LIVE</span></span>
-  <div class="gen"><b>Generado por <span class="bEmp"></span> – Gerencia de Proyectos</b><span class="mono" id="genDate"></span></div>
+ <a class="brand" href="./"><img class="brandLogo" alt="Logo de la empresa" src="logo.png"><h1>Gestión de proyectos</h1></a>
+ <nav class="nav" aria-label="Secciones"><a href="./" aria-current="page">Tablero</a><a href="soporte.html">Soporte</a><a href="cotizaciones.html">Cotizaciones</a><a href="desempeno.html">Desempeño</a></nav>
+ <div class="acts">
+  <button class="ib ai-btn" id="btnAi" type="button" aria-controls="aiPanel">✦ Asistente IA</button>
+  <button class="ib" id="syncBtn" type="button" title="Sincronizar con Jira" hidden>⟳ Sincronizar</button>
+  <details class="menu" id="menu">
+   <summary aria-label="Menú de usuario"><span class="av" id="bIni">··</span></summary>
+   <div class="pop">
+    <div class="who"><b id="bGer"></b><span id="bCar"></span></div>
+    <button id="btnCfg" type="button">Configuración</button>
+    <a href="cotizaciones.html#perfil">Mi perfil y contraseña</a>
+    <button id="btnPdf" type="button">Descargar gráficas (PDF)</button>
+    <button id="btnXls" type="button">Descargar datos (Excel)</button>
+    <button id="btnMail" type="button" hidden>Enviar informe por correo</button>
+    <button id="logoutBtn" type="button" onclick="fetch('api/auth/salir',{method:'POST'}).then(()=>location.href='/login.html')">Salir</button>
+   </div>
+  </details>
  </div>
 </header>
 
+<div class="status"><span class="live" id="live"><i></i><span id="liveTxt">LIVE</span></span><span class="src" id="srcTxt" role="status"></span><span class="sc" id="toolMsg" role="status"></span><span class="mono" id="genDate"></span></div>
+
 <section class="hero">
- <canvas id="net" aria-hidden="true"></canvas><div class="scan"></div>
- <div><div class="tagai"><i></i><span id="tagTxt">GERENCIA DE PROYECTOS · TRANSFORMACIÓN DIGITAL</span></div><h2 id="headline">Cargando datos de Jira…</h2><p id="sub"></p></div>
+ <div><div class="tagai"><span id="tagTxt"></span></div><h2 id="headline">Cargando datos de Jira…</h2><p id="sub"></p></div>
  <div class="gauge" id="gauge"></div>
- <div class="syncbox"><a class="btn" href="soporte.html" style="text-decoration:none">🛟 Soporte</a> <a class="btn" href="cotizaciones.html" style="text-decoration:none">💲 Cotizaciones</a> <a class="btn" href="desempeno.html" style="text-decoration:none">📈 Desempeño</a> <a class="btn" href="cotizaciones.html#perfil" style="text-decoration:none">🔑 Contraseña</a> <button class="btn" id="syncBtn" hidden>⟳ Sincronizar con Jira</button> <button class="btn" id="logoutBtn" onclick="fetch('api/auth/salir',{method:'POST'}).then(()=>location.href='/login.html')">Salir</button><div class="src" id="srcTxt"></div></div>
 </section>
 
-<div class="tools">
- <button class="tbtn" id="btnCfg">⚙ Configuración</button>
- <button class="tbtn" id="btnPdf">⬇ PDF de gráficas</button>
- <button class="tbtn" id="btnXls">⬇ Excel de datos</button>
- <button class="tbtn" id="btnMail" hidden>✉ Enviar informe por correo</button>
- <span class="sc" id="toolMsg"></span>
-</div>
 <div class="st">Portafolio de transformación digital</div>
 <p class="lead">Iniciativas (épicas) del proyecto Jira <b>Proyectos e Implementaciones</b> agrupadas por línea de negocio. Avance = tareas finalizadas sobre tareas de la épica.</p>
 <div class="sbar"><input type="search" id="pq" placeholder="Buscar iniciativa, responsable o pilar…" aria-label="Buscar en el portafolio"><span class="sc" id="pqc"></span></div>
@@ -345,15 +405,18 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opac
     <button class="mini" type="button" data-test="db">Probar conexión</button>
    </section>
    <section data-p="jira" hidden>
-    <p class="only">Disponible solo en la versión local con servidor (iniciar.bat).</p>
+    <p class="only">Sin conexión con el servidor: estos datos no se pueden editar ahora.</p>
     <label class="fl">Sitio de Jira<input id="JIRA_SITE" placeholder="empresa.atlassian.net"></label>
-    <label class="fl">Correo del usuario de Jira<input id="JIRA_EMAIL" type="email"></label>
-    <label class="fl">Token de API de Jira<input id="JIRA_API_TOKEN" type="password" autocomplete="new-password"></label>
-    <label class="fl">Filtro JQL de tickets<input id="JIRA_JQL"></label>
-    <label class="fl">Proyecto con las épicas del portafolio<input id="JIRA_EPIC_PROJECT"></label>
-    <label class="fl">Campo «Producto» (id opcional, p. ej. customfield_10095; vacío = se busca por nombre)<input id="JIRA_FIELD_PRODUCTO"></label>
-    <label class="fl">Campo «Líder» (id opcional; vacío = se busca por nombre)<input id="JIRA_FIELD_LIDER"></label>
+    <label class="fl">Correo de la cuenta de Jira<input id="JIRA_EMAIL" type="email"></label>
+    <label class="fl">Token de API<input id="JIRA_API_TOKEN" type="password" autocomplete="new-password"></label>
+    <p class="hint">Cree el token con esa misma cuenta en <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener">Atlassian</a>, con «Crear token de API» (sin alcances).</p>
     <button class="mini" type="button" data-test="jira">Probar conexión</button>
+    <details class="adv"><summary>Opciones avanzadas</summary>
+     <label class="fl">Filtro JQL de tickets<input id="JIRA_JQL"></label>
+     <label class="fl">Proyecto con las épicas del portafolio<input id="JIRA_EPIC_PROJECT"></label>
+     <label class="fl">Id del campo «Producto» (vacío: se busca por nombre)<input id="JIRA_FIELD_PRODUCTO" placeholder="customfield_10095"></label>
+     <label class="fl">Id del campo «Líder» (vacío: se busca por nombre)<input id="JIRA_FIELD_LIDER"></label>
+    </details>
    </section>
    <section data-p="mail" hidden>
     <p class="only">Disponible solo en la versión local con servidor (iniciar.bat).</p>
@@ -375,6 +438,13 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opac
   <div class="mfoot"><span class="sc" id="cfgMsg" role="status"></span><button class="tbtn" id="cfgCancel">Cancelar</button><button class="btn" id="cfgSave">Guardar configuración</button></div>
  </div>
 </div>
+<aside class="drawer" id="aiPanel" hidden aria-label="Asistente IA">
+ <div class="dh"><h2>✦ Asistente IA</h2><button class="x" id="aiClose" type="button" aria-label="Cerrar">✕</button></div>
+ <div id="aiOut" aria-live="polite"></div>
+ <button class="mini" id="aiSetup" type="button" hidden>Configurar la clave de IA</button>
+ <div class="chips"><button type="button">Resumen del día</button><button type="button">¿Qué está en riesgo?</button><button type="button">¿Quién está sobrecargado?</button></div>
+ <form id="aiForm"><textarea id="aiQ" rows="2" maxlength="500" aria-label="Su pregunta" placeholder="Escriba su pregunta"></textarea><button class="ib ai-btn" id="aiSend">Preguntar</button></form>
+</aside>
 <footer><div class="wrap">
  <div class="conf"><img class="brandLogo" alt="" src="logo.png" style="height:26px;vertical-align:middle;margin-right:10px">Información exclusiva y de uso confidencial de <span class="bEmp"></span>. Prohibida su reproducción o distribución sin autorización.</div>
  <div class="meta"><span id="fDate"></span><span>Elaborado por: <span id="fAut"></span> · Gerencia de Proyectos</span><span>Fuente: Jira <span id="fJira"></span></span></div>
@@ -452,7 +522,7 @@ function chart(id, cfg){ if(!window.Chart) return; charts[id]?.destroy(); charts
 function donut(id, labels, data, colors){
   chart(id,{type:'doughnut',data:{labels,datasets:[{data,backgroundColor:colors,borderColor:'#0a2219',borderWidth:2,hoverOffset:6}]},
    options:{responsive:true,maintainAspectRatio:false,cutout:'66%',plugins:{legend:{position:'bottom',labels:{padding:10,boxWidth:10,font:{size:11},color:'#a9c8bb'}}}},
-   plugins:[{id:'c',afterDraw(ch){const {ctx,chartArea:a}=ch;const t=data.reduce((x,y)=>x+y,0);ctx.save();ctx.textAlign='center';ctx.fillStyle='#e8f6ef';ctx.font="30px 'Bebas Neue',Impact,'Arial Narrow',sans-serif";const cx=(a.left+a.right)/2,cy=(a.top+a.bottom)/2;ctx.fillText(t,cx,cy+4);ctx.font="10px 'JetBrains Mono'";ctx.fillStyle='#5f8a77';ctx.fillText('TICKETS',cx,cy+22);ctx.restore();}}]});
+   plugins:[{id:'c',afterDraw(ch){const {ctx,chartArea:a}=ch;const t=data.reduce((x,y)=>x+y,0);ctx.save();ctx.textAlign='center';ctx.fillStyle='#e8f6ef';ctx.font="30px 'Outfit',Impact,'Arial Narrow',sans-serif";const cx=(a.left+a.right)/2,cy=(a.top+a.bottom)/2;ctx.fillText(t,cx,cy+4);ctx.font="10px 'JetBrains Mono'";ctx.fillStyle='#5f8a77';ctx.fillText('TICKETS',cx,cy+22);ctx.restore();}}]});
 }
 
 
@@ -478,7 +548,7 @@ function viz(id, d){
   const ax = { grid:{color:'rgba(255,255,255,.05)'}, ticks:{color:'#8fb3a3',font:{size:10},precision:0}, stacked:stack, beginAtZero:true, grace:'14%' };
   const cat = { grid:{display:false}, ticks:{color:'#cfe6dc',font:{size:11},autoSkip:false}, stacked:stack };
   const plugins = [];
-  if (t==='doughnut') plugins.push({id:'ctr',afterDraw(ch){const {ctx,chartArea:a}=ch;ctx.save();ctx.textAlign='center';ctx.fillStyle='#e8f6ef';ctx.font="30px 'Bebas Neue',Impact,sans-serif";const cx=(a.left+a.right)/2,cy=(a.top+a.bottom)/2;ctx.fillText(grand===1&&!sum[0]?0:grand,cx,cy+4);ctx.font="10px 'JetBrains Mono'";ctx.fillStyle='#5f8a77';ctx.fillText(d.unit||'TICKETS',cx,cy+22);ctx.restore();}});
+  if (t==='doughnut') plugins.push({id:'ctr',afterDraw(ch){const {ctx,chartArea:a}=ch;ctx.save();ctx.textAlign='center';ctx.fillStyle='#e8f6ef';ctx.font="30px 'Outfit',Impact,sans-serif";const cx=(a.left+a.right)/2,cy=(a.top+a.bottom)/2;ctx.fillText(grand===1&&!sum[0]?0:grand,cx,cy+4);ctx.font="10px 'JetBrains Mono'";ctx.fillStyle='#5f8a77';ctx.fillText(d.unit||'TICKETS',cx,cy+22);ctx.restore();}});
   if (multi && stack) plugins.push({id:'tot',afterDatasetsDraw(ch){const {ctx}=ch;ctx.save();ctx.font="600 11px 'JetBrains Mono'";ctx.fillStyle='#e8f6ef';
     const meta = ch.data.datasets.map((_,k)=>ch.getDatasetMeta(k)).filter(m=>!m.hidden);
     sum.forEach((v,j)=>{ if(!v) return; let el=null; for(const m of meta){ const e=m.data[j]; if(!e) continue; if(!el || (horiz? e.x>el.x : e.y<el.y)) el=e; }
@@ -571,7 +641,7 @@ function health(S,m){
    <path d="M21 100 A74 74 0 0 1 169 100" fill="none" stroke="#0f2e22" stroke-width="14" stroke-linecap="round"/>
    <path d="M21 100 A74 74 0 0 1 169 100" fill="none" stroke="url(#gg)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${len}" stroke-dashoffset="${off}" filter="url(#gw)" opacity=".6"/>
    <path d="M21 100 A74 74 0 0 1 169 100" fill="none" stroke="url(#gg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${len}" stroke-dashoffset="${off}"><animate attributeName="stroke-dashoffset" from="${len}" to="${off}" dur="1.2s" fill="freeze"/></path>
-   <text x="95" y="92" text-anchor="middle" font-family="Bebas Neue, Impact, sans-serif" font-size="48" fill="${c}">${s}</text><text x="95" y="112" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#8fb3a3">/ 100 · ${L.toUpperCase()}</text></svg>
+   <text x="95" y="92" text-anchor="middle" font-family="Outfit, Impact, sans-serif" font-size="48" fill="${c}">${s}</text><text x="95" y="112" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#8fb3a3">/ 100 · ${L.toUpperCase()}</text></svg>
    <div class="gl">Índice de salud IT</div><div class="gs">Antigüedad, seguimiento, críticos y carga</div>`;
 }
 function insights(S,m){
@@ -593,20 +663,6 @@ function insights(S,m){
   if(byP.length>1) I.splice(2,0,['#2dd4bf','▦', `<b>${esc(PNAME[byP[0][0]]||byP[0][0])}</b> concentra ${byP[0][1]} de ${tot} tickets (${Math.round(byP[0][1]/tot*100)}%).`]);
   $('ins').innerHTML = I.slice(0,6).map(([c,ic,t],j)=>`<div class="in" style="--c:${c};animation-delay:${j*90}ms"><span class="ic">${ic}</span><span>${t}</span></div>`).join('');
 }
-// Red neuronal animada del encabezado
-{
-  const cv=$('net'), ctx=cv.getContext('2d'); let W=0,H=0,P=[];
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function size(){ const r=cv.getBoundingClientRect(), d=devicePixelRatio||1; W=r.width; H=r.height; cv.width=W*d; cv.height=H*d; ctx.setTransform(d,0,0,d,0,0);
-    const k=Math.round(Math.min(90, W*H/9000)); P=Array.from({length:k},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35,r:Math.random()*1.8+.8})); }
-  function frame(){ ctx.clearRect(0,0,W,H);
-    for(const p of P){ p.x+=p.vx; p.y+=p.vy; if(p.x<0||p.x>W) p.vx*=-1; if(p.y<0||p.y>H) p.vy*=-1; }
-    for(let i=0;i<P.length;i++) for(let j=i+1;j<P.length;j++){ const a=P[i],b=P[j],d=Math.hypot(a.x-b.x,a.y-b.y); if(d<120){ ctx.strokeStyle=`rgba(127,211,176,${(1-d/120)*.35})`; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); } }
-    for(const p of P){ ctx.fillStyle='rgba(127,211,176,.9)'; ctx.shadowColor='#7fd3b0'; ctx.shadowBlur=8; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill(); }
-    ctx.shadowBlur=0; if(!reduce) requestAnimationFrame(frame); }
-  const roN = new ResizeObserver(()=>{ size(); if(reduce) frame(); }); roN.observe(cv);
-  size(); frame();
-}
 
 
 // ── PORTAFOLIO DE TRANSFORMACIÓN DIGITAL ───────────────────────────────────
@@ -625,7 +681,7 @@ const NICE = {MS_TI_IA_AGENTE_ACTAS:'Agente IA de actas de reunión',MS_LOG_ETIQ
   MS_TI_APP_GESTION_ACTIVOS:'App de gestión de activos TI',MS_HHRR_LMS:'Learning Hub',LB_CANAL_IMPORTACION_VCE:'Libra · Canal de importación VCE',LB_FORMACION_LIBRA_RRHH:'Formación Libra RRHH',
   EP_SH_IMPL_CALIDAD:'SharePoint de Calidad',EP_OPS_ACT_HPIS:'Actualización HPIS (Operaciones)',OS_COST_POOL:'OneStream · Cost Pools'};
 const nice = s => NICE[s] || s.replace(/^\d+\.\s*/,'').replace(/_/g,' ');
-const ring = (p,c) => { const R=30,L=2*Math.PI*R,o=L*(1-p/100); return `<svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="${R}" fill="none" stroke="#0f2e22" stroke-width="7"/><circle cx="37" cy="37" r="${R}" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${o}" transform="rotate(-90 37 37)" style="filter:drop-shadow(0 0 5px ${c})"><animate attributeName="stroke-dashoffset" from="${L}" to="${o}" dur="1s" fill="freeze"/></circle><text x="37" y="43" text-anchor="middle" font-family="Bebas Neue, Impact, sans-serif" font-size="20" fill="#e8f6ef">${p}%</text></svg>`; };
+const ring = (p,c) => { const R=30,L=2*Math.PI*R,o=L*(1-p/100); return `<svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="${R}" fill="none" stroke="#0f2e22" stroke-width="7"/><circle cx="37" cy="37" r="${R}" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${o}" transform="rotate(-90 37 37)" style="filter:drop-shadow(0 0 5px ${c})"><animate attributeName="stroke-dashoffset" from="${L}" to="${o}" dur="1s" fill="freeze"/></circle><text x="37" y="43" text-anchor="middle" font-family="Outfit, Impact, sans-serif" font-size="20" fill="#e8f6ef">${p}%</text></svg>`; };
 const dueInfo = e => { if(!e.vence) return ['s','Sin fecha',null]; const d=Math.round((new Date(e.vence+'T00:00:00')-today)/DAY);
   return d<0 ? ['r',`Vencida ${-d} d`,d] : d<=30 ? ['o',`Vence en ${d} d`,d] : ['m',`En plazo · ${d} d`,d]; };
 function renderPortfolio(){
@@ -749,7 +805,7 @@ $('tIss').addEventListener('click', e => { const th=e.target.closest('th'); if(!
 $('tIss').addEventListener('keydown', e => { if(e.key==='Enter' && e.target.matches('th')) e.target.click(); });
 $('syncBtn').addEventListener('click', async () => { const b=$('syncBtn'); b.disabled=true; b.textContent='Sincronizando…';
   try{ const r=await fetch('api/sync',{method:'POST'}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); await load(); $('srcTxt').textContent += ` · ${j.upserted} tickets actualizados`; }
-  catch(err){ $('srcTxt').textContent = 'No se pudo sincronizar: '+err.message; } b.disabled=false; b.textContent='⟳ Sincronizar con Jira'; });
+  catch(err){ $('srcTxt').textContent = 'No se pudo sincronizar: '+err.message; } b.disabled=false; b.textContent='⟳ Sincronizar'; });
 
 async function load(){
   emptyDB = false; let rows = SNAPSHOT, src = `Fuente: instantánea Jira ${SNAPSHOT_DATE} · tickets no cerrados`;
@@ -844,6 +900,25 @@ document.querySelectorAll('[data-test]').forEach(b => b.addEventListener('click'
   try{ const r=await fetch('api/config/test/'+b.dataset.test,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json();
     cmsg(j.message || j.error, !r.ok); }catch(err){ cmsg(err.message, true); } }));
 
+// ── Menú y asistente ─────────────────────────────────────────────────────────
+document.addEventListener('click', e => { const m=$('menu'); if(m.open && (!m.contains(e.target) || e.target.closest('.pop a, .pop button'))) m.open=false; });
+const aiShow = on => { $('aiPanel').hidden = !on; if(on) $('aiQ').focus(); };
+$('btnAi').addEventListener('click', () => aiShow($('aiPanel').hidden));
+$('aiClose').addEventListener('click', () => { aiShow(false); $('btnAi').focus(); });
+document.addEventListener('keydown', e => { if(e.key==='Escape'){ $('menu').open=false; aiShow(false); } });
+$('aiSetup').addEventListener('click', () => { aiShow(false); openCfg().then(() => $('cfgTabs').querySelector('[data-p=ia]').click()); });
+async function ask(pregunta){
+  if(!pregunta || $('aiSend').disabled) return;
+  $('aiSend').disabled = true; $('aiSetup').hidden = true; $('aiOut').textContent = 'Analizando…';
+  try{ const r = await fetch('api/ia/preguntar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pregunta})}); const j = await r.json();
+    $('aiOut').textContent = j.texto || j.error; $('aiSetup').hidden = !/clave de IA/.test(j.error||''); }
+  catch(_){ $('aiOut').textContent = 'No se pudo consultar al asistente. Revise la conexión e inténtelo de nuevo.'; }
+  $('aiSend').disabled = false;
+}
+$('aiForm').addEventListener('submit', e => { e.preventDefault(); ask($('aiQ').value.trim()); });
+$('aiQ').addEventListener('keydown', e => { if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); $('aiForm').requestSubmit(); } });
+document.querySelectorAll('.chips button').forEach(b => b.addEventListener('click', () => ask(b.textContent)));
+
 // ── Exportar ────────────────────────────────────────────────────────────────
 const fileDate = () => today.toISOString().slice(0,10);
 const tmsg = m => { $('toolMsg').textContent = m; };
@@ -928,5 +1003,5 @@ $('genDate').textContent = `Generado: ${ds} · Fuente: Jira`; $('fDate').textCon
 load();
 }
 </script>
-<script src="fondo.js"></script></body>
+</body>
 </html>
