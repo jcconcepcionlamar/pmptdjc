@@ -90,7 +90,7 @@ pre,.scroll{overflow-x:auto}
     <span class="nav">
       <span class="pill"><span class="dot" id="dot"></span><span id="conn">Leyendo la base…</span></span>
       <button class="btn" id="refresh">Actualizar</button>
-      <a href="/">Tablero</a><a href="cotizaciones.html">Cotizaciones</a>
+      <a href="/" data-perm="tablero">Tablero</a><a href="cotizaciones.html" data-perm="cotizaciones">Cotizaciones</a>
     </span>
   </div>
   <div class="heroGrid">
@@ -337,5 +337,5 @@ window.marcaLista.then(load);
 setInterval(()=>{if(!document.hidden)load()},5*6e4);
 }
 </script>
-</body>
+<script src="acceso.js"></script><script src="numeros.js"></script><script src="tema.js"></script></body>
 </html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{marca} · Desempeño, productividad = resultado</title><link rel="stylesheet" href="bpstec.css">
+<style>
+.fila{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;align-items:end}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.estado{font-size:13px;color:var(--muted)}.estado b{color:var(--dark)}
+.aviso{border:1px dashed #d9b48a;background:#fff8ef;color:#8a4a10;border-radius:10px;padding:8px 12px;font-size:12px;margin-bottom:12px}
+#vista{width:100%;height:78vh;border:1px solid var(--line);border-radius:10px;background:#8a9693}
+textarea#cfg{font:12px/1.4 ui-monospace,Consolas,monospace;min-height:260px;white-space:pre}
+details.card>summary{cursor:pointer;font-weight:700;color:var(--dark)}
+</style></head><body>
+<div class="top"><span class="lg"><img class="logoEmp" src="logo.png" alt=""></span><div><h1>Desempeño, productividad = resultado</h1><small>Confidencial · Uso interno gerencial</small></div>
+<span class="sp"></span><a href="/" data-perm="tablero">Tablero</a><a href="soporte.html" data-perm="soporte">Soporte</a><a href="cotizaciones.html" data-perm="cotizaciones">Cotizaciones</a><a href="desempeno.html" data-perm="desempeno">Desempeño</a><button class="lnk" id="salir">Salir</button></div><div class="band"></div>
+<main>
+<div class="aviso">Información confidencial con datos personales (Ley 172-13). Resultados para la mejora continua: no son un ranking ni el único fundamento de decisiones laborales. La hoja del colaborador no lleva observaciones del analista.</div>
+<div class="card">
+ <h2>Generar el informe</h2>
+ <div class="fila">
+  <div><label for="tipo">Versión del informe</label><select id="tipo"><option value="mensual">Mensual</option><option value="semanal">Semanal</option></select></div>
+  <div id="bMes"><label for="mes">Mes</label><input type="month" id="mes"></div>
+  <div id="bSem" hidden><label for="fecha">Una fecha de la semana</label><input type="date" id="fecha"></div>
+  <div><label for="alcance">Alcance</label><select id="alcance"><option value="general">General (todo el personal)</option><option value="equipo">Por equipo</option><option value="persona">Por colaborador</option></select></div>
+  <div id="bNom" hidden><label for="nombre" id="lNom">Colaborador</label><select id="nombre"></select></div>
+  <div><label for="version">Para quién</label><select id="version"><option value="colaborador">Colaborador (sin observaciones)</option><option value="gerencia" data-perm="informe_gerencia">Gerencia (con observaciones)</option></select></div>
+ </div>
+ <div class="acts">
+  <button class="btn sec" id="bDatos">⟳ Descargar datos de Jira</button>
+  <button class="btn" id="bVer" disabled>Ver informe</button>
+  <button class="btn sec" id="bPrint" disabled>🖨 Imprimir / guardar PDF</button>
+  <button class="btn sec" id="bNueva" disabled>Abrir en pestaña nueva</button>
+  <span class="estado" id="estado" role="status"></span>
+ </div>
+ <p class="msg" id="msg"></p>
+</div>
+<iframe id="vista" title="Vista previa del informe" hidden></iframe>
+
+<details class="card" id="cfgBox" data-perm="informe_gerencia" style="margin-top:14px"><summary>Configuración del informe (personal, firmas, feriados, ausencias, metas)</summary>
+ <p class="estado">Una clave por tema. <b>excluir</b>: personas que no se evalúan. <b>transferir</b>: pasa los tickets de una persona a otra solo en el informe, p. ej. {"Máximo":"Kelvin Adames"}. <b>horas_persona</b> y <b>ausencias</b> (fechas AAAA-MM-DD) ajustan la jornada. <b>firmas</b>: sigla al final de un registro de tiempo en cuenta compartida → persona. <b>equipos</b>: {"Soporte":["Ana","Luis"]}; si queda vacío se arman por el tablero donde más trabaja cada persona. <b>ia</b> y <b>ia_periodo</b>: observaciones de gerencia del período.</p>
+ <textarea id="cfg" spellcheck="false" aria-label="Configuración en JSON"></textarea>
+ <div class="acts"><button class="btn" id="cfgGuardar">Guardar configuración</button><label class="btn sec" style="margin:0;cursor:pointer">Importar archivo JSON<input type="file" id="cfgArchivo" accept=".json,application/json" hidden></label><button class="btn sec" id="cfgBajar">Exportar</button><span class="estado" id="cfgMsg" role="status"></span></div>
+</details>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const api = async (u, o) => { const r = await fetch(u, o); const j = await r.json().catch(() => ({})); if (r.status === 401) location.href = '/login.html?r=/informe.html'; if (!r.ok) throw new Error(j.error || 'Error ' + r.status); return j; };
+const hoy = new Date(); const mp = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
+$('mes').value = `${mp.getFullYear()}-${String(mp.getMonth() + 1).padStart(2, '0')}`; $('fecha').value = hoy.toISOString().slice(0, 10);
+let listo = false, timer = null;
+const periodoQ = () => $('tipo').value === 'mensual' ? `tipo=mensual&mes=${$('mes').value}` : `tipo=semanal&fecha=${$('fecha').value}`;
+const vistaQ = () => `${periodoQ()}&alcance=${$('alcance').value}&nombre=${encodeURIComponent($('nombre').value || '')}&version=${$('version').value}`;
+const msg = (t, err) => { $('msg').textContent = t || ''; $('msg').className = 'msg ' + (err ? 'err' : 'ok'); };
+const fechaTxt = s => s ? new Date(s).toLocaleString('es-DO') : '';
+
+async function refrescar() {
+  $('bMes').hidden = $('tipo').value !== 'mensual'; $('bSem').hidden = $('tipo').value !== 'semanal';
+  $('bNom').hidden = $('alcance').value === 'general'; $('lNom').textContent = $('alcance').value === 'equipo' ? 'Equipo' : 'Colaborador';
+  try {
+    const d = await api('api/informe/datos?' + periodoQ());
+    listo = d.estado === 'listo';
+    $('estado').innerHTML = d.estado === 'listo' ? `Datos de Jira: <b>listos</b> (${fechaTxt(d.generado)}). ${d.progreso || ''}` : d.estado === 'en_curso' ? `Descargando de Jira… <b>${d.progreso || ''}</b>`
+      : d.estado === 'error' ? `Error al descargar: <b>${d.progreso || ''}</b>` : 'Este período aún no tiene datos: pulse «Descargar datos de Jira».';
+    $('bDatos').disabled = d.estado === 'en_curso';
+    clearTimeout(timer); if (d.estado === 'en_curso') timer = setTimeout(refrescar, 3000);
+    if (listo) await cargarNombres();
+  } catch (e) { listo = false; $('estado').textContent = e.message; }
+  for (const b of ['bVer', 'bPrint', 'bNueva']) $(b).disabled = !listo;
+}
+async function cargarNombres() {
+  if ($('alcance').value === 'general') return;
+  const p = await api('api/informe/personas?' + periodoQ()), actual = $('nombre').value;
+  const lista = $('alcance').value === 'equipo' ? Object.entries(p.equipos).map(([k, n]) => [k, `${k} (${n})`]) : p.personas.map(x => [x, x]);
+  $('nombre').innerHTML = lista.map(([v, t]) => `<option value="${v.replace(/"/g, '&quot;')}">${t.replace(/</g, '&lt;')}</option>`).join('');
+  if (lista.some(([v]) => v === actual)) $('nombre').value = actual;
+}
+$('bDatos').onclick = async () => { msg(''); try { await api('api/informe/datos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new URLSearchParams(periodoQ()))) }); refrescar(); } catch (e) { msg(e.message, true); } };
+$('bVer').onclick = () => { msg(''); $('vista').hidden = false; $('vista').src = 'api/informe/vista?' + vistaQ(); };
+$('bNueva').onclick = () => window.open('api/informe/vista?' + vistaQ(), '_blank', 'noopener');
+$('bPrint').onclick = () => { if ($('vista').hidden || !$('vista').contentWindow || $('vista').src.indexOf(vistaQ().split('&nombre')[0]) < 0) { $('bVer').click(); $('vista').onload = () => { $('vista').contentWindow.print(); $('vista').onload = null; }; } else $('vista').contentWindow.print(); };
+$('vista').addEventListener('load', async () => { try { const d = $('vista').contentDocument.body.textContent.trim(); if (d.startsWith('{')) { msg(JSON.parse(d).error || 'No se pudo generar.', true); $('vista').hidden = true; } } catch (_) { /* es el documento */ } });
+for (const id of ['tipo', 'mes', 'fecha', 'alcance']) $(id).addEventListener('change', refrescar);
+$('salir').onclick = () => fetch('api/auth/salir', { method: 'POST' }).then(() => location.href = '/login.html');
+
+// Configuración
+async function cargarCfg() { try { $('cfg').value = JSON.stringify(await api('api/informe/config'), null, 1); } catch (e) { $('cfgMsg').textContent = e.message; } }
+$('cfgBox').addEventListener('toggle', () => { if ($('cfgBox').open && !$('cfg').value) cargarCfg(); });
+$('cfgGuardar').onclick = async () => { try { const j = JSON.parse($('cfg').value); await api('api/informe/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(j) }); $('cfgMsg').textContent = 'Configuración guardada.'; refrescar(); } catch (e) { $('cfgMsg').textContent = e instanceof SyntaxError ? 'El JSON no es válido: ' + e.message : e.message; } };
+$('cfgArchivo').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('cfg').value = await f.text(); $('cfgMsg').textContent = 'Archivo cargado: revise y pulse «Guardar configuración».'; e.target.value = ''; };
+$('cfgBajar').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('cfg').value], { type: 'application/json' })); a.download = 'config-informe.json'; a.click(); };
+refrescar();
+</script>
+<script src="marca.js"></script><script src="acceso.js"></script><script src="numeros.js"></script><script src="tema.js"></script></body></html>

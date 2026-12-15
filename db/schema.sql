@@ -171,3 +171,22 @@ CREATE TABLE IF NOT EXISTS des_worklogs (
 CREATE TABLE IF NOT EXISTS clave_tokens (
   token_hash CHAR(64) PRIMARY KEY, email VARCHAR(160) NOT NULL REFERENCES usuarios(email) ON UPDATE CASCADE ON DELETE CASCADE,
   creado TIMESTAMPTZ NOT NULL DEFAULT now(), expira TIMESTAMPTZ NOT NULL, usado BOOLEAN NOT NULL DEFAULT FALSE);
+
+
+-- ═════════ Campos de Jira para el informe de desempeño y estado de la sincronización ═════════
+ALTER TABLE jira_issues ADD COLUMN IF NOT EXISTS analista        TEXT;   -- Analista_funcional (etiquetas)
+ALTER TABLE jira_issues ADD COLUMN IF NOT EXISTS developer       TEXT;   -- Developer_técnico
+ALTER TABLE jira_issues ADD COLUMN IF NOT EXISTS empresa_cliente TEXT;
+ALTER TABLE jira_issues ADD COLUMN IF NOT EXISTS clasificacion   TEXT;   -- Clasificación de la solicitud
+ALTER TABLE jira_issues ADD COLUMN IF NOT EXISTS causa           TEXT;
+ALTER TABLE jira_issues ADD COLUMN IF NOT EXISTS reportero       TEXT;
+ALTER TABLE jira_issues ALTER COLUMN producto TYPE TEXT;
+ALTER TABLE jira_issues ALTER COLUMN lider TYPE TEXT;
+ALTER TABLE sync_log ADD COLUMN IF NOT EXISTS estado  VARCHAR(10) NOT NULL DEFAULT 'ok';  -- ok | error
+ALTER TABLE sync_log ADD COLUMN IF NOT EXISTS detalle TEXT;
+
+-- Informe «Desempeño, productividad = resultado»: configuración y datos descargados de Jira por período
+CREATE TABLE IF NOT EXISTS inf_config (id INT PRIMARY KEY DEFAULT 1 CHECK (id = 1), config JSONB NOT NULL DEFAULT '{}', actualizado TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS inf_datos (
+  desde DATE NOT NULL, hasta DATE NOT NULL, estado VARCHAR(12) NOT NULL DEFAULT 'en_curso', -- en_curso | listo | error
+  progreso TEXT, datos JSONB, generado TIMESTAMPTZ NOT NULL DEFAULT now(), por VARCHAR(160), PRIMARY KEY (desde, hasta));

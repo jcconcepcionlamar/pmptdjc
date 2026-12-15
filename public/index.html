@@ -290,19 +290,19 @@ footer{border-top:1px solid var(--border);background:none}
 <div class="wrap">
 <header>
  <a class="brand" href="./"><img class="brandLogo" alt="Logo de la empresa" src="logo.png"><h1>Gestión de proyectos</h1></a>
- <nav class="nav" aria-label="Secciones"><a href="./" aria-current="page">Tablero</a><a href="soporte.html">Soporte</a><a href="cotizaciones.html">Cotizaciones</a><a href="desempeno.html">Desempeño</a></nav>
+ <nav class="nav" aria-label="Secciones"><a href="./" aria-current="page">Tablero</a><a href="soporte.html" data-perm="soporte">Soporte</a><a href="cotizaciones.html" data-perm="cotizaciones">Cotizaciones</a><a href="informe.html" data-perm="informe_colaborador">Productividad</a><a href="desempeno.html" data-perm="desempeno">Desempeño</a></nav>
  <div class="acts">
-  <button class="ib ai-btn" id="btnAi" type="button" aria-controls="aiPanel">✦ Asistente IA</button>
-  <button class="ib" id="syncBtn" type="button" title="Sincronizar con Jira" hidden>⟳ Sincronizar</button>
+  <button class="ib ai-btn" data-perm="ia" id="btnAi" type="button" aria-controls="aiPanel">✦ Asistente IA</button>
+  <button class="ib" data-perm="sync" id="syncBtn" type="button" title="Sincronizar con Jira" hidden>⟳ Sincronizar</button>
   <details class="menu" id="menu">
    <summary aria-label="Menú de usuario"><span class="av" id="bIni">··</span></summary>
    <div class="pop">
     <div class="who"><b id="bGer"></b><span id="bCar"></span></div>
-    <button id="btnCfg" type="button">Configuración</button>
+    <button id="btnCfg" data-perm="configuracion" type="button">Configuración</button>
     <a href="cotizaciones.html#perfil">Mi perfil y contraseña</a>
-    <button id="btnPdf" type="button">Descargar gráficas (PDF)</button>
-    <button id="btnXls" type="button">Descargar datos (Excel)</button>
-    <button id="btnMail" type="button" hidden>Enviar informe por correo</button>
+    <button id="btnPdf" data-perm="exportar" type="button">Descargar gráficas (PDF)</button>
+    <button id="btnXls" data-perm="exportar" type="button">Descargar datos (Excel)</button>
+    <button id="btnMail" data-perm="exportar" type="button" hidden>Enviar informe por correo</button>
     <button id="logoutBtn" type="button" onclick="fetch('api/auth/salir',{method:'POST'}).then(()=>location.href='/login.html')">Salir</button>
    </div>
   </details>
@@ -410,7 +410,8 @@ footer{border-top:1px solid var(--border);background:none}
     <label class="fl">Correo de la cuenta de Jira<input id="JIRA_EMAIL" type="email"></label>
     <label class="fl">Token de API<input id="JIRA_API_TOKEN" type="password" autocomplete="new-password"></label>
     <p class="hint">Cree el token con esa misma cuenta en <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener">Atlassian</a>, con «Crear token de API» (sin alcances).</p>
-    <button class="mini" type="button" data-test="jira">Probar conexión</button>
+    <button class="mini" type="button" data-test="jira">Probar conexión</button> <button class="mini" type="button" id="btnDiag" data-perm="sync">Diagnóstico de Jira y de los datos</button>
+    <div id="diagOut" class="note" role="status" style="margin-top:10px"></div>
     <details class="adv"><summary>Opciones avanzadas</summary>
      <label class="fl">Filtro JQL de tickets<input id="JIRA_JQL"></label>
      <label class="fl">Proyecto con las épicas del portafolio<input id="JIRA_EPIC_PROJECT"></label>
@@ -428,10 +429,12 @@ footer{border-top:1px solid var(--border);background:none}
     <button class="mini" type="button" data-test="mail">Enviar correo de prueba</button>
    </section>
    <section data-p="ia" hidden>
-    <p class="muted" style="font-size:13px">Copiloto del centro de soporte (resumen del día y análisis de tickets). Se envían a Anthropic el resumen, estado, prioridad, SLA y descripción de los tickets analizados.</p>
-    <label class="fl">Clave de API de Anthropic<input id="ANTHROPIC_API_KEY" type="password" autocomplete="new-password"></label>
-    <label class="fl">Modelo<input id="ANTHROPIC_MODEL" placeholder="claude-opus-5-5"></label>
-    <button class="mini" type="button" data-test="ia">Probar clave</button>
+    <p class="muted" style="font-size:13px">Asistente de IA del tablero (preguntas, resumen del día y análisis de tickets). Funciona con cualquier proveedor: elija uno y escriba solo la clave de API. Se envían al proveedor elegido el resumen, estado, prioridad, SLA y descripción de los tickets analizados.</p>
+    <label class="fl">Proveedor de IA<select id="IA_PROVIDER"><option value="anthropic">Anthropic (Claude)</option></select></label>
+    <label class="fl">Clave de API<input id="IA_API_KEY" type="password" autocomplete="new-password"></label>
+    <label class="fl">Modelo<input id="IA_MODEL" placeholder="modelo sugerido del proveedor"></label>
+    <label class="fl">Dirección de la API (solo si usa otro servidor o un modelo propio)<input id="IA_BASE_URL" placeholder="https://…"></label>
+    <button class="mini" type="button" data-test="ia">Probar conexión de IA</button>
    </section>
    <p class="note" id="cfgNote">Las claves se guardan solo en el archivo .env del servidor local. Deje una clave en blanco para conservar la actual.</p>
   </div>
@@ -812,7 +815,8 @@ async function load(){
   try{ const r = await fetch('api/issues',{cache:'no-store'}); if(r.ok && (r.headers.get('content-type')||'').includes('json')){ const j=await r.json();
     if(Array.isArray(j.issues)){ apiOK=true;
       if(j.issues.length){ rows=j.issues; src=`Fuente: PostgreSQL local · sincronizado ${j.synced_at?new Date(j.synced_at).toLocaleString('es-DO'):'—'}`; }
-      else { emptyDB=true; src=`⚠ La base local no tiene tickets abiertos. Se muestra la instantánea del ${SNAPSHOT_DATE}. Use «Sincronizar con Jira».`; } } } }catch(_){}
+      else { emptyDB=true; src=`⚠ La base local no tiene tickets abiertos. Se muestra la instantánea del ${SNAPSHOT_DATE}. Use «Sincronizar con Jira».`; }
+      if(j.sync_error) src += ` · ⚠ La última sincronización con Jira falló: ${j.sync_error.detalle}`; } } }catch(_){}
   EPICS = SNAP_EPICS;
   if(apiOK){ try{ const r=await fetch('api/portfolio',{cache:'no-store'}); const j=await r.json(); if(Array.isArray(j.epics) && j.epics.length) EPICS=j.epics; }catch(_){} }
   rows.forEach(i=>{ if(!PNAME[i.proyecto_clave] && i.proyecto) PNAME[i.proyecto_clave]=i.proyecto; });
@@ -846,8 +850,8 @@ async function loadBrand(){
   BRAND = {...BRAND_DEF, ...(b||{})}; applyBrand();
 }
 // Modal
-const SECRET = ['PGPASSWORD','JIRA_API_TOKEN','SMTP_PASS','ANTHROPIC_API_KEY'];
-const CFGK = ['PGHOST','PGPORT','PGDATABASE','PGUSER','PGPASSWORD','JIRA_SITE','JIRA_EMAIL','JIRA_API_TOKEN','JIRA_JQL','JIRA_EPIC_PROJECT','JIRA_FIELD_PRODUCTO','JIRA_FIELD_LIDER','SMTP_HOST','SMTP_PORT','SMTP_SECURE','SMTP_USER','SMTP_PASS','MAIL_TO','ANTHROPIC_API_KEY','ANTHROPIC_MODEL'];
+const SECRET = ['PGPASSWORD','JIRA_API_TOKEN','SMTP_PASS','IA_API_KEY','ANTHROPIC_API_KEY'];
+const CFGK = ['PGHOST','PGPORT','PGDATABASE','PGUSER','PGPASSWORD','JIRA_SITE','JIRA_EMAIL','JIRA_API_TOKEN','JIRA_JQL','JIRA_EPIC_PROJECT','JIRA_FIELD_PRODUCTO','JIRA_FIELD_LIDER','SMTP_HOST','SMTP_PORT','SMTP_SECURE','SMTP_USER','SMTP_PASS','MAIL_TO','IA_PROVIDER','IA_API_KEY','IA_MODEL','IA_BASE_URL'];
 let pendingLogo;
 const cmsg = (m, bad) => { $('cfgMsg').textContent = m; $('cfgMsg').style.color = bad ? 'var(--red)' : 'var(--mint)'; };
 async function openCfg(){
@@ -856,9 +860,11 @@ async function openCfg(){
   $('cfgLogoPrev').src = BRAND.logo || DEF_LOGO; $('cfgLogo').value = '';
   $('cfg').classList.toggle('nosrv', !apiOK);
   if(apiOK){ try{ const e=await (await fetch('api/empresa',{cache:'no-store'})).json(); document.querySelectorAll('[data-emp]').forEach(el => el.value = e[el.dataset.emp] || ''); }catch(_){} }
+  if(apiOK) await iaCatalogo();
   if(apiOK){ try{ const r=await fetch('api/config',{cache:'no-store'}); const c=await r.json();
     CFGK.forEach(k => { const el=$(k); if(!el) return; if(SECRET.includes(k)){ el.value=''; el.placeholder = c[k+'_SET'] ? '•••••••• (configurada; dejar en blanco para conservar)' : 'Sin configurar'; } else el.value = c[k] ?? ''; });
   }catch(e){ cmsg('No se pudo leer la configuración del servidor.', true); } }
+  if(!$('IA_PROVIDER').value) $('IA_PROVIDER').value = 'anthropic'; iaSugerir();
   $('cfg').hidden = false; $('cEmp').focus();
 }
 const closeCfg = () => { $('cfg').hidden = true; $('btnCfg').focus(); };
@@ -895,6 +901,21 @@ $('cfgSave').addEventListener('click', async () => {
     if(apiOK) cmsg('Configuración guardada.'); else cmsg('Sin conexión con el servidor: solo se guardó en este navegador, no los tokens.', true);
   }catch(err){ cmsg('No se pudo guardar: '+err.message, true); }
 });
+// Proveedores de IA: la lista viene del servidor; al elegir uno se sugieren el modelo y la dirección de su API
+let IA_CAT = [];
+async function iaCatalogo(){ try{ IA_CAT = await (await fetch('api/ia/proveedores',{cache:'no-store'})).json(); const sel=$('IA_PROVIDER'); const v=sel.value;
+  sel.innerHTML = IA_CAT.map(p => `<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join(''); sel.value = v || 'anthropic'; iaSugerir(); }catch(_){} }
+function iaSugerir(){ const p = IA_CAT.find(x => x.id === $('IA_PROVIDER').value); if(!p) return; $('IA_MODEL').placeholder = p.modelo ? 'Sugerido: ' + p.modelo : 'Nombre del modelo'; $('IA_BASE_URL').placeholder = p.base || 'https://servidor/v1';
+  $('IA_API_KEY').closest('label').style.opacity = p.sinClave ? .6 : 1; }
+$('IA_PROVIDER').addEventListener('change', iaSugerir);
+$('btnDiag').addEventListener('click', async () => { const o=$('diagOut'); o.textContent='Revisando Jira y los datos…';
+  try{ const r=await fetch('api/jira/diagnostico',{cache:'no-store'}); const d=await r.json(); if(!r.ok) throw new Error(d.error||r.status);
+    const li = a => a.length ? '<ul style="margin:4px 0 0 18px">'+a.map(x=>`<li>${x}</li>`).join('')+'</ul>' : '';
+    o.innerHTML = `<b>Sitio:</b> ${esc(d.sitio||'—')} · <b>Usuario:</b> ${esc(d.usuario||'sin conexión')} · <b>Tickets según Jira:</b> ${d.tickets_jira ?? '—'} · <b>Abiertos en la base:</b> ${d.abiertos_bd ?? '—'}` +
+      (d.problemas.length ? `<div style="color:var(--gold);margin-top:6px"><b>Problemas encontrados</b>${li(d.problemas.map(esc))}</div>` : `<div style="color:var(--mint);margin-top:6px">✔ Sin problemas: Jira responde y los campos están informados.</div>`) +
+      (d.relleno.length ? `<div style="margin-top:6px"><b>Datos informados en los tickets abiertos</b>${li(d.relleno.map(f=>`${esc(f.nombre)}: ${f.pct}% (${f.con} de ${f.total})`))}</div>` : '') +
+      (d.sincronizaciones.length ? `<div style="margin-top:6px"><b>Últimas sincronizaciones</b>${li(d.sincronizaciones.map(s=>`${new Date(s.ejecutado).toLocaleString('es-DO')}: ${s.estado==='ok' ? s.tickets+' tickets' : 'ERROR · '+esc(s.detalle||'')}`))}</div>` : '');
+  }catch(e){ o.textContent = 'No se pudo hacer el diagnóstico: ' + e.message; } });
 document.querySelectorAll('[data-test]').forEach(b => b.addEventListener('click', async () => {
   cmsg('Probando…'); const body={}; CFGK.forEach(k => { const el=$(k); if(el && el.value.trim()) body[k]=el.value.trim(); });
   try{ const r=await fetch('api/config/test/'+b.dataset.test,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json();
@@ -1003,5 +1024,5 @@ $('genDate').textContent = `Generado: ${ds} · Fuente: Jira`; $('fDate').textCon
 load();
 }
 </script>
-</body>
+<script src="acceso.js"></script><script src="numeros.js"></script><script src="tema.js"></script></body>
 </html>

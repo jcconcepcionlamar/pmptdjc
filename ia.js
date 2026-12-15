@@ -1,10 +1,10 @@
-// Copiloto de operaciones (Claude, solo lectura). El servidor arma los prompts con datos de PostgreSQL y Jira:
+// Copiloto de operaciones (IA de cualquier proveedor, solo lectura). El servidor arma los prompts con datos de PostgreSQL y Jira:
 // el navegador envía claves de tickets, cifras cortas o una pregunta de hasta 500 caracteres.
 //   POST /api/ia/preguntar    { pregunta } -> { texto }   (asistente del tablero)
 //   POST /api/ia/brief        { keys:[...], indicadores:"...", carga:"...", filtros:"..." } -> { texto }
 //   POST /api/ia/ticket/:key  -> { texto, ticket:{ resumen, desc_len, adjuntos } }
 const express = require('express');
-const Anthropic = require('@anthropic-ai/sdk');
+const llm = require('./llm');
 
 const KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/;
 const cut = (s, n) => String(s ?? '').slice(0, n);
@@ -12,21 +12,17 @@ const cut = (s, n) => String(s ?? '').slice(0, n);
 const adf = n => !n ? '' : typeof n === 'string' ? n : n.text || (n.content || []).map(adf).join('') + (/^(paragraph|heading|listItem|codeBlock)$/.test(n.type) ? '\n' : '');
 
 module.exports = function ia({ db, requireRole }) {
+  const { exigir } = require('./permisos');
   const r = express.Router();
   const marca = async () => { const e = (await db().query('SELECT nombre, nombre_corto FROM empresa WHERE id=1')).rows[0] || {}; return e.nombre_corto || e.nombre || 'la empresa'; };
 
-  async function claude(system, content) {
-    if (!process.env.ANTHROPIC_API_KEY) { const e = new Error('Configure la clave de IA (Anthropic) en Configuración › IA.'); e.status = 400; throw e; }
-    const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }); // por llamada: la clave puede cambiar desde Configuración
-    const m = await client.messages.create({ model: process.env.ANTHROPIC_MODEL || 'claude-opus-5-5', max_tokens: 4000,
-      output_config: { effort: 'medium' }, system, messages: [{ role: 'user', content }] });
-    if (m.stop_reason === 'refusal') return 'La IA no pudo responder esta solicitud. Revise el contenido del ticket o inténtelo con otro.';
-    return m.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
-  }
+  const claude = (system, content) => llm.completar(system, content); // cualquier proveedor: ver llm.js
   const fail = (res, err) => { console.error('[ia]', err.message); res.status(err.status || 502).json({ error: err.status ? err.message : 'No se pudo generar la respuesta de IA: ' + err.message }); };
   const sla = t => t.sla_vencido ? 'vencido' : t.sla_pausa ? 'en pausa' : t.sla_vence ? Math.round((new Date(t.sla_vence) - Date.now()) / 36e5) + ' h restantes' : 'sin SLA';
 
-  r.post('/api/ia/brief', requireRole('gerencia', 'lider'), async (req, res) => {
+  r.get('/api/ia/proveedores', requireRole(), (_q, res) => res.json(llm.catalogo())); // solo administradores: alimenta la pantalla de configuración
+
+  r.post('/api/ia/brief', exigir('ia'), async (req, res) => {
     try {
       const b = req.body || {}, keys = (Array.isArray(b.keys) ? b.keys : []).filter(k => KEY_RE.test(k)).slice(0, 30);
       if (!keys.length) return res.status(400).json({ error: 'No hay tickets para resumir.' });
@@ -43,7 +39,7 @@ module.exports = function ia({ db, requireRole }) {
     } catch (err) { fail(res, err); }
   });
 
-  r.post('/api/ia/preguntar', requireRole('gerencia', 'lider'), async (req, res) => {
+  r.post('/api/ia/preguntar', exigir('ia'), async (req, res) => {
     try {
       const pregunta = cut(req.body?.pregunta, 500).trim();
       if (!pregunta) return res.status(400).json({ error: 'Escriba una pregunta.' });
@@ -63,7 +59,7 @@ module.exports = function ia({ db, requireRole }) {
     } catch (err) { fail(res, err); }
   });
 
-  r.post('/api/ia/ticket/:key', requireRole('gerencia', 'lider'), async (req, res) => {
+  r.post('/api/ia/ticket/:key', exigir('ia'), async (req, res) => {
     const key = String(req.params.key).toUpperCase();
     if (!KEY_RE.test(key)) return res.status(400).json({ error: 'Clave de ticket no válida.' });
     try {

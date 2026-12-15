@@ -2,6 +2,7 @@
 // Flujo: elaboración → aprobación de la dirección → aprobación del cliente → prefactura → ejecución → recibido conforme → facturación → cobro
 // Emergencia pre-autorizada: elaboración → ejecución → prefactura → recibido conforme → facturación → cobro
 const crypto = require('crypto');
+const { permisosDe } = require('./permisos');
 const express = require('express');
 
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -153,7 +154,7 @@ module.exports = function bpm({ db, mailer }) {
     const t = cookie(req).bpsid; if (t) await db().query('DELETE FROM sesiones WHERE token_hash=$1', [sha(t)]);
     res.setHeader('Set-Cookie', 'bpsid=; HttpOnly; Path=/; Max-Age=0'); res.json({ ok: true });
   });
-  r.get('/api/auth/yo', requireUser, (req, res) => res.json(req.user));
+  r.get('/api/auth/yo', requireUser, (req, res) => res.json({ ...req.user, permisos: permisosDe(req.user.rol) }));
   // Mi perfil: nombre, foto, teléfono y correo (el correo es el usuario de acceso)
   r.post('/api/perfil', requireUser, async (req, res) => {
     const b = req.body || {}, nombre = String(b.nombre || '').trim().slice(0, 120), email = lower(b.email), telefono = tel(b.telefono);

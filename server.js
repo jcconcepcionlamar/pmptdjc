@@ -15,9 +15,10 @@ const path = require('path');
 const express = require('express');
 const { Client } = require('pg');
 const nodemailer = require('nodemailer');
-const { db, resetPool, syncJira, syncPortfolio, testJira, fetchJira } = require('./sync-jira');
+const { db, resetPool, syncJira, syncPortfolio, testJira, fetchJira, extraFields } = require('./sync-jira');
 
 const bpm = require('./bpm');
+const permisos = require('./permisos');
 const app = express();
 app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT || 3080);
@@ -32,6 +33,8 @@ app.use(B.auth);
 // Páginas: solo login y la respuesta del cliente son públicas
 const PUBLIC = new Set(['/login.html', '/cliente.html', '/logo.png', '/bpstec.css', '/fondo.js', '/marca.js', '/restablecer.html']);
 app.use((req, res, next) => {
+  const pagina = permisos.PAGINAS[req.path];              // cada rol entra solo a las páginas que le corresponden
+  if (pagina && req.user && !permisos.puede(req.user.rol, pagina)) return res.redirect(permisos.inicio(req.user.rol));
   if (req.path.startsWith('/api/') || PUBLIC.has(req.path) || req.user) return next();
   if (req.path === '/' || req.path.endsWith('.html')) return res.redirect('/login.html?r=' + encodeURIComponent(req.originalUrl));
   res.status(401).end();
@@ -43,27 +46,29 @@ app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res, f) =>
 for (const p of ['chart.js', 'chartjs-plugin-datalabels', 'jspdf', 'jspdf-autotable', 'xlsx']) app.use(`/vendor/${p}/dist`, express.static(path.join(__dirname, 'node_modules', p, 'dist')));
 app.use('/api', (req, res, next) => (req.user ? next() : res.status(401).json({ error: 'Inicie sesión con su correo.' })));
 app.use(require('./ia')({ db, requireRole: B.requireRole }));
+app.use(require('./informe')({ db, fetchJira, extraFields }));
 
 // La configuración, la marca y el envío del informe son solo para administradores
 const localOnly = B.requireRole();
 
 // ── Datos ────────────────────────────────────────────────────────────────────
-app.get('/api/issues', async (_req, res) => {
+app.get('/api/issues', permisos.exigir('tablero'), async (_req, res) => {
   try {
     const { rows } = await db().query(`
       SELECT clave, resumen, estado, categoria, prioridad, asignado, tipo,
              to_char(creada, 'YYYY-MM-DD') AS creada, to_char(actualizada, 'YYYY-MM-DD') AS actualizada,
              proyecto_clave, proyecto, sla_vence, sla_vencido, sla_pausa, resp_vencida, producto, lider
       FROM jira_issues WHERE abierto ORDER BY creada DESC`);
-    const last = await db().query('SELECT max(ejecutado) AS t FROM sync_log');
-    res.json({ issues: rows, synced_at: last.rows[0].t });
+    const last = await db().query("SELECT max(ejecutado) FILTER (WHERE estado='ok') AS t, (SELECT detalle FROM sync_log WHERE estado='error' ORDER BY ejecutado DESC LIMIT 1) AS e, max(ejecutado) FILTER (WHERE estado='error') AS te FROM sync_log");
+    const l = last.rows[0], falla = l.te && (!l.t || l.te > l.t);   // la última sincronización falló: se avisa en pantalla
+    res.json({ issues: rows, synced_at: l.t, sync_error: falla ? { detalle: l.e, en: l.te } : null });
   } catch (err) {
     console.error('[api/issues]', err.message);
     res.status(500).json({ error: 'No se pudo leer PostgreSQL. Revise la configuración de la base de datos.' });
   }
 });
 
-app.get('/api/portfolio', async (_req, res) => {
+app.get('/api/portfolio', permisos.exigir('tablero'), async (_req, res) => {
   try {
     const { rows } = await db().query(`
       SELECT clave, resumen, estado, asignado, hechas, total, bloqueadas, abierta,
@@ -107,11 +112,12 @@ app.post('/api/branding', localOnly, async (req, res) => {
 
 // ── Configuración (.env) ────────────────────────────────────────────────────
 const KEYS = ['PGHOST', 'PGPORT', 'PGDATABASE', 'PGUSER', 'PGPASSWORD', 'JIRA_SITE', 'JIRA_EMAIL', 'JIRA_API_TOKEN', 'JIRA_JQL', 'JIRA_EPIC_PROJECT',
-  'JIRA_FIELD_PRODUCTO', 'JIRA_FIELD_LIDER', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASS', 'MAIL_TO', 'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL'];
-const SECRETS = ['PGPASSWORD', 'JIRA_API_TOKEN', 'SMTP_PASS', 'ANTHROPIC_API_KEY'];
+  'JIRA_FIELD_PRODUCTO', 'JIRA_FIELD_LIDER', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASS', 'MAIL_TO', 'IA_PROVIDER', 'IA_API_KEY', 'IA_MODEL', 'IA_BASE_URL', 'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL'];
+const SECRETS = ['PGPASSWORD', 'JIRA_API_TOKEN', 'SMTP_PASS', 'IA_API_KEY', 'ANTHROPIC_API_KEY'];
 app.get('/api/config', localOnly, (_req, res) => {
   const out = {};
   for (const k of KEYS) { if (SECRETS.includes(k)) out[k + '_SET'] = !!process.env[k]; else out[k] = process.env[k] || ''; }
+  out.IA_API_KEY_SET = !!(process.env.IA_API_KEY || process.env.ANTHROPIC_API_KEY); // la clave anterior de Anthropic sigue valiendo
   res.json(out);
 });
 function writeEnv(changes) {
@@ -153,12 +159,7 @@ app.post('/api/config/test/:what', localOnly, async (req, res) => {
       return res.json({ message: `Conexión correcta: ${r.rows[0].n} tickets abiertos en la base.` });
     }
     if (req.params.what === 'jira') return res.json({ message: `Conexión correcta con Jira como ${await testJira(o)}.` });
-    if (req.params.what === 'ia') {
-      const key = o.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY; if (!key) throw new Error('Falta la clave de Anthropic.');
-      const Anthropic = require('@anthropic-ai/sdk');
-      const m = await new Anthropic({ apiKey: key }).models.retrieve(o.ANTHROPIC_MODEL || process.env.ANTHROPIC_MODEL || 'claude-opus-5-5');
-      return res.json({ message: `Clave correcta: modelo ${m.display_name || m.id} disponible.` });
-    }
+    if (req.params.what === 'ia') return res.json({ message: await require('./llm').probar(o) });
     if (req.params.what === 'mail') {
       const m = mailer(o);
       await m.t.sendMail({ from: m.from, to: m.to, subject: `Prueba · ${(await empresa()).nombre_corto || 'Command Center'}`, text: 'Correo de prueba enviado desde el tablero local. La configuración de envío funciona.' });
@@ -184,9 +185,11 @@ app.post('/api/send-report', localOnly, async (req, res) => {
   } catch (err) { console.error('[send-report]', err.message); res.status(400).json({ error: err.message }); }
 });
 
+app.get('/api/jira/diagnostico', permisos.exigir('sync'), async (_req, res) => { try { res.json(await require('./sync-jira').diagnostico()); } catch (err) { res.status(500).json({ error: err.message }); } });
+
 // ── Sincronización ──────────────────────────────────────────────────────────
 let syncing = false;
-app.post('/api/sync', B.requireRole('gerencia', 'lider'), async (_req, res) => {
+app.post('/api/sync', permisos.exigir('sync'), async (_req, res) => {
   if (syncing) return res.status(409).json({ error: 'Ya hay una sincronización en curso.' });
   syncing = true;
   try { const upserted = await syncJira(); const epics = await syncPortfolio(); res.json({ upserted, epics }); }

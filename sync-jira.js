@@ -48,7 +48,7 @@ async function fetchJira(jql = jql0(), fields = FIELDS) {
 // Si el sitio no tiene esos campos, quedan vacíos y el resto de la sincronización sigue igual.
 async function extraFields() {
   const { JIRA_SITE, JIRA_EMAIL, JIRA_API_TOKEN, JIRA_FIELD_PRODUCTO, JIRA_FIELD_LIDER } = process.env;
-  const x = { producto: JIRA_FIELD_PRODUCTO || null, lider: JIRA_FIELD_LIDER || null, resol: null, resp: null };
+  const x = { producto: JIRA_FIELD_PRODUCTO || null, lider: JIRA_FIELD_LIDER || null, resol: null, resp: null, analista: null, developer: null, empresa: null, clasif: null, causa: null, nombres: {} };
   try {
     const r = await fetch(`https://${host(JIRA_SITE)}/rest/api/3/field`, { headers: { Authorization: 'Basic ' + Buffer.from(`${JIRA_EMAIL}:${JIRA_API_TOKEN}`).toString('base64'), Accept: 'application/json' } });
     if (!r.ok) return x;
@@ -57,12 +57,20 @@ async function extraFields() {
         if (!x.resol && /resoluci|resolution/i.test(f.name)) x.resol = f.id;
         if (!x.resp && /respuesta|response/i.test(f.name)) x.resp = f.id;
       }
+      const n = norm(f.name);
+      if (!x.analista && n === 'analista_funcional') x.analista = f.id;
+      if (!x.developer && n === 'developer_tecnico') x.developer = f.id;
+      if (!x.empresa && n === 'empresa_cliente') x.empresa = f.id;
+      if (!x.clasif && n === 'clasificacion_de_la_solicitud') x.clasif = f.id;
+      if (!x.causa && n === 'causa') x.causa = f.id;
       if (!x.producto && /^(producto|product)$/i.test(f.name)) x.producto = f.id;
       if (!x.lider && /^(l[ií]der|lead|team lead)/i.test(f.name)) x.lider = f.id;
     }
   } catch (e) { console.warn('[sync] No se pudieron leer los campos de Jira:', e.message); }
   return x;
 }
+// Nombre normalizado de un campo: sin tildes, en minúsculas y con _ en lugar de espacios
+const norm = s => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s_]+/g, '_');
 const txt = v => v == null ? null : Array.isArray(v) ? (v.map(txt).filter(Boolean).join(', ') || null) : typeof v === 'object' ? (v.value || v.displayName || v.name || null) : String(v);
 const slaBreached = s => !!(s?.ongoingCycle?.breached || (s?.completedCycles || []).some(c => c.breached));
 
@@ -86,14 +94,24 @@ const mapIssue = (i, x = {}) => {
     resp ? slaBreached(resp) : null,
     x.producto ? txt(f[x.producto])?.slice(0, 200) ?? null : null,
     x.lider ? txt(f[x.lider])?.slice(0, 120) ?? null : null,
+    x.analista ? txt(f[x.analista]) : null,
+    x.developer ? txt(f[x.developer])?.trim() ?? null : null,
+    x.empresa ? txt(f[x.empresa]) : null,
+    x.clasif ? txt(f[x.clasif]) : null,
+    x.causa ? txt(f[x.causa])?.slice(0, 2000) ?? null : null,
+    f.reporter?.displayName || null,
   ];
 };
 
 // Reemplaza el conjunto de tickets abiertos en una transacción:
 // lo que ya no viene de Jira queda marcado como abierto = FALSE (cerrado).
 async function syncJira() {
+  try { return await syncJira0(); }
+  catch (e) { await db().query("INSERT INTO sync_log (origen, tickets, estado, detalle) VALUES ('jira', 0, 'error', $1)", [String(e.message).slice(0, 400)]).catch(() => {}); throw e; }
+}
+async function syncJira0() {
   const x = await extraFields();
-  const issues = await fetchJira(jql0(), [...FIELDS, ...[x.resol, x.resp, x.producto, x.lider].filter(Boolean)]);
+  const issues = await fetchJira(jql0(), [...FIELDS, 'reporter', ...[x.resol, x.resp, x.producto, x.lider, x.analista, x.developer, x.empresa, x.clasif, x.causa].filter(Boolean)]);
   // Protección: si Jira no devuelve nada (token sin permisos, JQL o sitio incorrecto) no se toca la base
   if (!issues.length) throw new Error('Jira devolvió 0 tickets: revise JIRA_SITE, los permisos del usuario del token y JIRA_JQL. La base no se modificó.');
   const c = await db().connect();
@@ -103,15 +121,16 @@ async function syncJira() {
     for (const i of issues) {
       await c.query(
         `INSERT INTO jira_issues (clave,resumen,estado,categoria,prioridad,asignado,tipo,creada,actualizada,proyecto_clave,proyecto,
-           sla_vence,sla_vencido,sla_pausa,resp_vencida,producto,lider,abierto,sincronizado)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,TRUE,now())
+           sla_vence,sla_vencido,sla_pausa,resp_vencida,producto,lider,analista,developer,empresa_cliente,clasificacion,causa,reportero,abierto,sincronizado)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,TRUE,now())
          ON CONFLICT (clave) DO UPDATE SET resumen=EXCLUDED.resumen, estado=EXCLUDED.estado, categoria=EXCLUDED.categoria,
            prioridad=EXCLUDED.prioridad, asignado=EXCLUDED.asignado, tipo=EXCLUDED.tipo, actualizada=EXCLUDED.actualizada,
            proyecto_clave=EXCLUDED.proyecto_clave, proyecto=EXCLUDED.proyecto, sla_vence=EXCLUDED.sla_vence, sla_vencido=EXCLUDED.sla_vencido,
-           sla_pausa=EXCLUDED.sla_pausa, resp_vencida=EXCLUDED.resp_vencida, producto=EXCLUDED.producto, lider=EXCLUDED.lider, abierto=TRUE, sincronizado=now()`,
+           sla_pausa=EXCLUDED.sla_pausa, resp_vencida=EXCLUDED.resp_vencida, producto=EXCLUDED.producto, lider=EXCLUDED.lider, analista=EXCLUDED.analista, developer=EXCLUDED.developer,
+           empresa_cliente=EXCLUDED.empresa_cliente, clasificacion=EXCLUDED.clasificacion, causa=EXCLUDED.causa, reportero=EXCLUDED.reportero, abierto=TRUE, sincronizado=now()`,
         mapIssue(i, x));
     }
-    await c.query('INSERT INTO sync_log (origen, tickets) VALUES ($1, $2)', ['jira', issues.length]);
+    await c.query('INSERT INTO sync_log (origen, tickets, estado) VALUES ($1, $2, $3)', ['jira', issues.length, 'ok']);
     await c.query('COMMIT');
   } catch (e) {
     await c.query('ROLLBACK');
@@ -166,7 +185,48 @@ async function testJira(over = {}) {
   return (await r.json()).displayName;
 }
 
-module.exports = { db, resetPool, syncJira, syncPortfolio, testJira, fetchJira, mapIssue };
+// Diagnóstico: ¿Jira responde?, ¿el filtro devuelve tickets?, ¿existen los campos?, ¿qué porcentaje de tickets los trae?
+async function diagnostico() {
+  const out = { filtro: jql0(), sitio: host(process.env.JIRA_SITE), usuario: null, tickets_jira: null, campos: [], relleno: [], sincronizaciones: [], problemas: [] };
+  const mal = t => out.problemas.push(t);
+  const { JIRA_SITE, JIRA_EMAIL, JIRA_API_TOKEN } = process.env;
+  if (!JIRA_SITE || !JIRA_EMAIL || !JIRA_API_TOKEN) mal('Falta el sitio, el correo o el token de Jira: complételos en Configuración › Jira.');
+  else {
+    try { out.usuario = await testJira(); } catch (e) { mal(e.message + ' Con este error no se puede sincronizar nada.'); }
+    if (out.usuario) {
+      try {
+        const r = await fetch(`https://${host(JIRA_SITE)}/rest/api/3/search/approximate-count`, { method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(`${JIRA_EMAIL}:${JIRA_API_TOKEN}`).toString('base64'), Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jql: jql0().replace(/\s+order\s+by[\s\S]*$/i, '') }) });
+        if (r.ok) out.tickets_jira = (await r.json()).count;
+      } catch (_) { /* el conteo es informativo */ }
+      if (out.tickets_jira === 0) mal(`Jira no devuelve ningún ticket con el filtro actual para ${out.usuario} en ${out.sitio}. Revise que el sitio sea el correcto, que la cuenta del token vea los proyectos y el filtro JQL.`);
+      const x = await extraFields();
+      const campo = (nombre, id, requerido, nota) => { out.campos.push({ nombre, id: id || null, requerido });
+        if (!id) mal(`${requerido ? 'Falta' : 'No existe'} el campo «${nombre}» en este Jira${requerido ? ': el informe de desempeño lo necesita' : ' (' + (nota || 'esa columna queda vacía') + ')'}.`); };
+      campo('Developer_técnico', x.developer, true); campo('Analista_funcional', x.analista, true); campo('Empresa_cliente', x.empresa, false);
+      campo('Clasificación de la solicitud', x.clasif, false); campo('Causa', x.causa, false); campo('Producto', x.producto, false);
+      campo('Líder', x.lider, false, 'normal si no lo usan; la columna Líder queda vacía'); campo('SLA de resolución', x.resol, false, 'solo existe en Jira Service Management');
+    }
+  }
+  try {
+    const n = (await db().query('SELECT count(*)::int n FROM jira_issues WHERE abierto')).rows[0].n;
+    out.abiertos_bd = n;
+    if (n) {
+      const cols = [['Responsable (asignado)', "asignado <> 'Sin asignar'"], ['Developer_técnico', "developer IS NOT NULL AND developer <> ''"], ['Analista_funcional', "analista IS NOT NULL AND analista <> ''"],
+        ['Empresa_cliente', "empresa_cliente IS NOT NULL AND empresa_cliente <> ''"], ['Clasificación', "clasificacion IS NOT NULL AND clasificacion <> ''"], ['Producto', "producto IS NOT NULL AND producto <> ''"],
+        ['Líder', "lider IS NOT NULL AND lider <> ''"], ['SLA de resolución', 'sla_vence IS NOT NULL OR sla_vencido IS NOT NULL']];
+      const r = (await db().query(`SELECT ${cols.map(([, c], i) => `count(*) FILTER (WHERE ${c})::int c${i}`).join(', ')} FROM jira_issues WHERE abierto`)).rows[0];
+      out.relleno = cols.map(([nombre], i) => ({ nombre, con: r['c' + i], total: n, pct: Math.round(100 * r['c' + i] / n) }));
+      for (const f of out.relleno) if (f.pct < 50 && !/Líder|SLA/.test(f.nombre)) mal(`Solo ${f.pct}% de los tickets abiertos tienen ${f.nombre}: los indicadores que dependen de ese dato mostrarán ceros o «N/D».`);
+    } else mal('La base del tablero no tiene tickets abiertos: el tablero muestra una instantánea vieja hasta que la sincronización funcione.');
+    out.sincronizaciones = (await db().query("SELECT estado, tickets, detalle, ejecutado FROM sync_log WHERE origen='jira' ORDER BY ejecutado DESC LIMIT 5")).rows;
+    const ult = out.sincronizaciones[0];
+    if (ult?.estado === 'error') mal('La última sincronización falló: ' + ult.detalle);
+  } catch (e) { mal('No se pudo leer la base de datos: ' + e.message); }
+  return out;
+}
+
+module.exports = { db, resetPool, syncJira, syncPortfolio, testJira, fetchJira, mapIssue, extraFields, norm, host, diagnostico };
 
 if (require.main === module) {
   (async () => { const n = await syncJira(); const e = await syncPortfolio(); return [n, e]; })()
