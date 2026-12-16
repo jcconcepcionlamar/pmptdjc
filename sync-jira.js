@@ -22,8 +22,8 @@ const host = s => String(s || '').trim().replace(/^https?:\/\//i, '').replace(/\
 const FIELDS = ['summary', 'status', 'priority', 'assignee', 'project', 'issuetype', 'created', 'updated'];
 
 // Descarga todas las páginas del buscador de Jira Cloud (API v3, paginación por nextPageToken)
-async function fetchJira(jql = jql0(), fields = FIELDS) {
-  const { JIRA_SITE, JIRA_EMAIL, JIRA_API_TOKEN } = process.env;
+async function fetchJira(jql = jql0(), fields = FIELDS, cred) {
+  const { JIRA_SITE, JIRA_EMAIL, JIRA_API_TOKEN } = cred ? { JIRA_SITE: cred.site, JIRA_EMAIL: cred.email, JIRA_API_TOKEN: cred.token } : process.env;
   if (!JIRA_SITE || !JIRA_EMAIL || !JIRA_API_TOKEN) {
     throw new Error('Faltan JIRA_SITE, JIRA_EMAIL o JIRA_API_TOKEN en el archivo .env');
   }
@@ -46,8 +46,9 @@ async function fetchJira(jql = jql0(), fields = FIELDS) {
 
 // Campos extra: SLA de Jira Service Management (por tipo de campo) y Producto / Líder (por id en .env o por nombre).
 // Si el sitio no tiene esos campos, quedan vacíos y el resto de la sincronización sigue igual.
-async function extraFields() {
-  const { JIRA_SITE, JIRA_EMAIL, JIRA_API_TOKEN, JIRA_FIELD_PRODUCTO, JIRA_FIELD_LIDER } = process.env;
+async function extraFields(cred) {
+  const { JIRA_FIELD_PRODUCTO, JIRA_FIELD_LIDER } = process.env;
+  const { JIRA_SITE, JIRA_EMAIL, JIRA_API_TOKEN } = cred ? { JIRA_SITE: cred.site, JIRA_EMAIL: cred.email, JIRA_API_TOKEN: cred.token } : process.env;
   const x = { producto: JIRA_FIELD_PRODUCTO || null, lider: JIRA_FIELD_LIDER || null, resol: null, resp: null, analista: null, developer: null, empresa: null, clasif: null, causa: null, nombres: {} };
   try {
     const r = await fetch(`https://${host(JIRA_SITE)}/rest/api/3/field`, { headers: { Authorization: 'Basic ' + Buffer.from(`${JIRA_EMAIL}:${JIRA_API_TOKEN}`).toString('base64'), Accept: 'application/json' } });
@@ -109,28 +110,54 @@ async function syncJira() {
   try { return await syncJira0(); }
   catch (e) { await db().query("INSERT INTO sync_log (origen, tickets, estado, detalle) VALUES ('jira', 0, 'error', $1)", [String(e.message).slice(0, 400)]).catch(() => {}); throw e; }
 }
+// Conexiones: la principal (.env) y las adicionales activas de la tabla jira_conexiones.
+// Cada una reemplaza solo SUS tickets abiertos; si una falla, las demás se sincronizan igual.
+async function conexiones() {
+  const out = [{ nombre: 'Principal', cred: null, site: host(process.env.JIRA_SITE), jql: jql0() }];
+  const r = await db().query('SELECT id, nombre, sitio, email, token, jql FROM jira_conexiones WHERE activa ORDER BY id').catch(() => ({ rows: [] }));
+  for (const x of r.rows) out.push({ id: x.id, nombre: x.nombre, cred: { site: x.sitio, email: x.email, token: x.token }, site: host(x.sitio), jql: x.jql || jql0() });
+  return out;
+}
 async function syncJira0() {
-  const x = await extraFields();
-  const issues = await fetchJira(jql0(), [...FIELDS, 'reporter', ...[x.resol, x.resp, x.producto, x.lider, x.analista, x.developer, x.empresa, x.clasif, x.causa].filter(Boolean)]);
+  const todas = await conexiones(), sitios = todas.map(c => c.site).filter(Boolean);
+  let total = 0, ok = 0, primero;
+  for (const c of todas) {
+    try { total += await syncUna(c, sitios); ok++; if (c.id) await db().query("UPDATE jira_conexiones SET ultimo_estado='ok', ultima_sync=now() WHERE id=$1", [c.id]); }
+    catch (e) {
+      primero = primero || e;
+      if (c.id) await db().query('UPDATE jira_conexiones SET ultimo_estado=$2, ultima_sync=now() WHERE id=$1', [c.id, String(e.message).slice(0, 300)]).catch(() => {});
+      if (todas.length > 1) await db().query("INSERT INTO sync_log (origen, tickets, estado, detalle) VALUES ('jira', 0, 'error', $1)", [`[${c.nombre}] ${String(e.message).slice(0, 380)}`]).catch(() => {});
+    }
+  }
+  if (!ok) throw primero;
+  return total;
+}
+async function syncUna(con, sitios) {
+  const cred = con.cred, x = await extraFields(cred);
+  const issues = await fetchJira(con.jql, [...FIELDS, 'reporter', ...[x.resol, x.resp, x.producto, x.lider, x.analista, x.developer, x.empresa, x.clasif, x.causa].filter(Boolean)], cred);
   // Protección: si Jira no devuelve nada (token sin permisos, JQL o sitio incorrecto) no se toca la base
-  if (!issues.length) throw new Error('Jira devolvió 0 tickets: revise JIRA_SITE, los permisos del usuario del token y JIRA_JQL. La base no se modificó.');
+  if (!issues.length) throw new Error(`Jira devolvió 0 tickets en ${con.site || 'el sitio'}: revise el sitio, los permisos del usuario del token y el filtro JQL. La base no se modificó.`);
+  const slug = (con.site.split('.')[0] || 'x').toLowerCase();
   const c = await db().connect();
   try {
     await c.query('BEGIN');
-    await c.query('UPDATE jira_issues SET abierto = FALSE WHERE abierto');
+    // la clave de un sitio configurado que ya existe en otro sitio se guarda como «sitio:CLAVE»
+    const dueño = new Map((await c.query('SELECT clave, sitio FROM jira_issues WHERE clave = ANY($1)', [issues.map(i => i.key)])).rows.map(r => [r.clave, r.sitio]));
+    await c.query('UPDATE jira_issues SET abierto = FALSE WHERE abierto AND (sitio = $1 OR sitio IS NULL OR NOT (sitio = ANY($2)))', [con.site, sitios]);
     for (const i of issues) {
+      const o = dueño.get(i.key), clave = o && o !== con.site && sitios.includes(o) ? `${slug}:${i.key}` : i.key;
       await c.query(
         `INSERT INTO jira_issues (clave,resumen,estado,categoria,prioridad,asignado,tipo,creada,actualizada,proyecto_clave,proyecto,
-           sla_vence,sla_vencido,sla_pausa,resp_vencida,producto,lider,analista,developer,empresa_cliente,clasificacion,causa,reportero,abierto,sincronizado)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,TRUE,now())
+           sla_vence,sla_vencido,sla_pausa,resp_vencida,producto,lider,analista,developer,empresa_cliente,clasificacion,causa,reportero,sitio,abierto,sincronizado)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,TRUE,now())
          ON CONFLICT (clave) DO UPDATE SET resumen=EXCLUDED.resumen, estado=EXCLUDED.estado, categoria=EXCLUDED.categoria,
            prioridad=EXCLUDED.prioridad, asignado=EXCLUDED.asignado, tipo=EXCLUDED.tipo, actualizada=EXCLUDED.actualizada,
            proyecto_clave=EXCLUDED.proyecto_clave, proyecto=EXCLUDED.proyecto, sla_vence=EXCLUDED.sla_vence, sla_vencido=EXCLUDED.sla_vencido,
            sla_pausa=EXCLUDED.sla_pausa, resp_vencida=EXCLUDED.resp_vencida, producto=EXCLUDED.producto, lider=EXCLUDED.lider, analista=EXCLUDED.analista, developer=EXCLUDED.developer,
-           empresa_cliente=EXCLUDED.empresa_cliente, clasificacion=EXCLUDED.clasificacion, causa=EXCLUDED.causa, reportero=EXCLUDED.reportero, abierto=TRUE, sincronizado=now()`,
-        mapIssue(i, x));
+           empresa_cliente=EXCLUDED.empresa_cliente, clasificacion=EXCLUDED.clasificacion, causa=EXCLUDED.causa, reportero=EXCLUDED.reportero, sitio=EXCLUDED.sitio, abierto=TRUE, sincronizado=now()`,
+        [clave, ...mapIssue(i, x).slice(1), con.site]);
     }
-    await c.query('INSERT INTO sync_log (origen, tickets, estado) VALUES ($1, $2, $3)', ['jira', issues.length, 'ok']);
+    await c.query('INSERT INTO sync_log (origen, tickets, estado, detalle) VALUES ($1, $2, $3, $4)', ['jira', issues.length, 'ok', sitios.length > 1 ? con.nombre : null]);
     await c.query('COMMIT');
   } catch (e) {
     await c.query('ROLLBACK');

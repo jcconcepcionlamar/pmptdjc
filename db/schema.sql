@@ -190,3 +190,17 @@ CREATE TABLE IF NOT EXISTS inf_config (id INT PRIMARY KEY DEFAULT 1 CHECK (id = 
 CREATE TABLE IF NOT EXISTS inf_datos (
   desde DATE NOT NULL, hasta DATE NOT NULL, estado VARCHAR(12) NOT NULL DEFAULT 'en_curso', -- en_curso | listo | error
   progreso TEXT, datos JSONB, generado TIMESTAMPTZ NOT NULL DEFAULT now(), por VARCHAR(160), PRIMARY KEY (desde, hasta));
+
+-- Varias cuentas de Jira por organización (la principal sigue en .env)
+CREATE TABLE IF NOT EXISTS jira_conexiones (
+  id            SERIAL PRIMARY KEY,
+  nombre        VARCHAR(60)  NOT NULL,
+  sitio         VARCHAR(160) NOT NULL,
+  email         VARCHAR(160) NOT NULL,
+  token         TEXT         NOT NULL,
+  jql           TEXT,
+  activa        BOOLEAN      NOT NULL DEFAULT TRUE,
+  ultimo_estado TEXT,
+  ultima_sync   TIMESTAMPTZ
+);
+ALTER TABLE jira_issues ADD COLUMN IF NOT EXISTS sitio VARCHAR(160);

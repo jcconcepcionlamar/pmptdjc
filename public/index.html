@@ -412,6 +412,17 @@ footer{border-top:1px solid var(--border);background:none}
     <p class="hint">Cree el token con esa misma cuenta en <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener">Atlassian</a>, con «Crear token de API» (sin alcances).</p>
     <button class="mini" type="button" data-test="jira">Probar conexión</button> <button class="mini" type="button" id="btnDiag" data-perm="sync">Diagnóstico de Jira y de los datos</button>
     <div id="diagOut" class="note" role="status" style="margin-top:10px"></div>
+    <h4 style="margin:16px 0 4px">Cuentas de Jira adicionales</h4>
+    <p class="hint">Cada cuenta aporta sus propios tickets al tablero. Se sincronizan junto con la principal; si una falla, las demás siguen.</p>
+    <div id="jcList"></div>
+    <details class="adv"><summary>Agregar una cuenta de Jira</summary>
+     <label class="fl">Nombre<input id="jcNombre" placeholder="Portal de servicios"></label>
+     <label class="fl">Sitio de Jira<input id="jcSitio" placeholder="empresa.atlassian.net"></label>
+     <label class="fl">Correo de la cuenta<input id="jcEmail" type="email"></label>
+     <label class="fl">Token de API<input id="jcToken" type="password" autocomplete="new-password"></label>
+     <label class="fl">Filtro JQL (opcional)<input id="jcJql" placeholder="statusCategory != Done ORDER BY created DESC"></label>
+     <button class="mini" type="button" id="jcAdd">Probar y agregar</button> <span id="jcMsg" class="hint"></span>
+    </details>
     <details class="adv"><summary>Opciones avanzadas</summary>
      <label class="fl">Filtro JQL de tickets<input id="JIRA_JQL"></label>
      <label class="fl">Proyecto con las épicas del portafolio<input id="JIRA_EPIC_PROJECT"></label>
@@ -878,7 +889,7 @@ $('btnCfg').addEventListener('click', openCfg);
 $('cfgClose').addEventListener('click', closeCfg); $('cfgCancel').addEventListener('click', closeCfg);
 $('cfg').addEventListener('click', e => { if(e.target.id==='cfg') closeCfg(); });
 document.addEventListener('keydown', e => { if(e.key==='Escape' && !$('cfg').hidden) closeCfg(); });
-$('cfgTabs').addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return;
+$('cfgTabs').addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return; if(b.dataset.p==='jira') jcLoad();
   $('cfgTabs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected', x===b));
   document.querySelectorAll('.mbody section').forEach(s => s.hidden = s.dataset.p !== b.dataset.p); });
 $('cfgLogo').addEventListener('change', e => { const f=e.target.files[0]; if(!f) return;
@@ -916,6 +927,17 @@ $('btnDiag').addEventListener('click', async () => { const o=$('diagOut'); o.tex
       (d.relleno.length ? `<div style="margin-top:6px"><b>Datos informados en los tickets abiertos</b>${li(d.relleno.map(f=>`${esc(f.nombre)}: ${f.pct}% (${f.con} de ${f.total})`))}</div>` : '') +
       (d.sincronizaciones.length ? `<div style="margin-top:6px"><b>Últimas sincronizaciones</b>${li(d.sincronizaciones.map(s=>`${new Date(s.ejecutado).toLocaleString('es-DO')}: ${s.estado==='ok' ? s.tickets+' tickets' : 'ERROR · '+esc(s.detalle||'')}`))}</div>` : '');
   }catch(e){ o.textContent = 'No se pudo hacer el diagnóstico: ' + e.message; } });
+async function jcLoad(){ const o=$('jcList'); try{ const r=await fetch('api/jira/conexiones',{cache:'no-store'}); if(!r.ok) throw 0; const a=await r.json();
+  o.innerHTML = a.length ? a.map(c=>`<div class="note" style="margin:6px 0"><b>${esc(c.nombre)}</b> · ${esc(c.sitio)} · ${esc(c.email)} · ${c.abiertos} abiertos · ${c.activa?'activa':'pausada'}<br><small>${c.ultimo_estado ? (c.ultimo_estado==='ok'?'✔ última sincronización correcta':'⚠ '+esc(c.ultimo_estado)) : 'aún no sincronizada'}</small><br>
+    <button class="mini" data-jc="test" data-id="${c.id}">Probar</button> <button class="mini" data-jc="tog" data-id="${c.id}" data-on="${c.activa}">${c.activa?'Pausar':'Activar'}</button> <button class="mini" data-jc="del" data-id="${c.id}">Eliminar</button></div>`).join('') : '<p class="hint">No hay cuentas adicionales.</p>';
+  }catch(_){ o.textContent=''; } }
+$('jcList').addEventListener('click', async e => { const b=e.target.closest('[data-jc]'); if(!b) return; const id=b.dataset.id, h={'Content-Type':'application/json'};
+  if(b.dataset.jc==='del' && !confirm('¿Eliminar esta cuenta? Sus tickets dejarán de actualizarse y se marcarán cerrados en la próxima sincronización.')) return;
+  const r = b.dataset.jc==='test' ? await fetch('api/jira/conexiones/'+id+'/test',{method:'POST'}) : b.dataset.jc==='del' ? await fetch('api/jira/conexiones/'+id,{method:'DELETE'}) : await fetch('api/jira/conexiones/'+id,{method:'PUT',headers:h,body:JSON.stringify({activa:b.dataset.on!=='true'})});
+  const j=await r.json(); if(b.dataset.jc==='test') cmsg(j.message||j.error, !r.ok); jcLoad(); });
+$('jcAdd').addEventListener('click', async () => { $('jcMsg').textContent='Probando…';
+  const r=await fetch('api/jira/conexiones',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:$('jcNombre').value,sitio:$('jcSitio').value,email:$('jcEmail').value,token:$('jcToken').value,jql:$('jcJql').value})}); const j=await r.json();
+  $('jcMsg').textContent = r.ok ? `Agregada (conectó como ${j.usuario}). Pulse ⟳ Sincronizar.` : j.error; if(r.ok){ ['jcNombre','jcSitio','jcEmail','jcToken','jcJql'].forEach(k=>$(k).value=''); jcLoad(); } });
 document.querySelectorAll('[data-test]').forEach(b => b.addEventListener('click', async () => {
   cmsg('Probando…'); const body={}; CFGK.forEach(k => { const el=$(k); if(el && el.value.trim()) body[k]=el.value.trim(); });
   try{ const r=await fetch('api/config/test/'+b.dataset.test,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json();

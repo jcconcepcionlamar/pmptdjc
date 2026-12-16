@@ -51,6 +51,33 @@ app.use(require('./informe')({ db, fetchJira, extraFields }));
 // La configuración, la marca y el envío del informe son solo para administradores
 const localOnly = B.requireRole();
 
+// ── Cuentas de Jira adicionales (solo administradores; el token nunca se devuelve) ──
+const { host: hostJira } = require('./sync-jira');
+const conn = (b = {}) => ({ nombre: String(b.nombre || '').trim().slice(0, 60), sitio: hostJira(b.sitio), email: String(b.email || '').trim().slice(0, 160), token: String(b.token || '').trim(), jql: String(b.jql || '').trim().slice(0, 1000) || null });
+app.get('/api/jira/conexiones', localOnly, async (_req, res) => {
+  const r = await db().query('SELECT c.id, c.nombre, c.sitio, c.email, c.jql, c.activa, c.ultimo_estado, c.ultima_sync, (SELECT count(*)::int FROM jira_issues i WHERE i.abierto AND i.sitio = c.sitio) AS abiertos FROM jira_conexiones c ORDER BY c.id');
+  res.json(r.rows);
+});
+app.post('/api/jira/conexiones', localOnly, async (req, res) => {
+  const c = conn(req.body);
+  if (!c.nombre || !c.sitio || !c.email || !c.token) return res.status(400).json({ error: 'Complete nombre, sitio, correo y token.' });
+  try { c.usuario = await testJira({ JIRA_SITE: c.sitio, JIRA_EMAIL: c.email, JIRA_API_TOKEN: c.token }); } catch (e) { return res.status(400).json({ error: e.message }); }
+  const r = await db().query('INSERT INTO jira_conexiones (nombre, sitio, email, token, jql) VALUES ($1,$2,$3,$4,$5) RETURNING id', [c.nombre, c.sitio, c.email, c.token, c.jql]);
+  res.json({ id: r.rows[0].id, usuario: c.usuario });
+});
+app.put('/api/jira/conexiones/:id', localOnly, async (req, res) => {
+  const c = conn(req.body);
+  await db().query('UPDATE jira_conexiones SET nombre=COALESCE(NULLIF($2,\'\'),nombre), activa=COALESCE($3,activa), token=COALESCE(NULLIF($4,\'\'),token), jql=$5 WHERE id=$1',
+    [req.params.id, c.nombre, typeof req.body.activa === 'boolean' ? req.body.activa : null, c.token, c.jql]);
+  res.json({ ok: true });
+});
+app.post('/api/jira/conexiones/:id/test', localOnly, async (req, res) => {
+  const r = await db().query('SELECT sitio, email, token FROM jira_conexiones WHERE id=$1', [req.params.id]);
+  if (!r.rows[0]) return res.status(404).json({ error: 'No existe esa cuenta.' });
+  try { res.json({ message: `Conexión correcta como ${await testJira({ JIRA_SITE: r.rows[0].sitio, JIRA_EMAIL: r.rows[0].email, JIRA_API_TOKEN: r.rows[0].token })}.` }); } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.delete('/api/jira/conexiones/:id', localOnly, async (req, res) => { await db().query('DELETE FROM jira_conexiones WHERE id=$1', [req.params.id]); res.json({ ok: true }); });
+
 // ── Datos ────────────────────────────────────────────────────────────────────
 app.get('/api/issues', permisos.exigir('tablero'), async (_req, res) => {
   try {
