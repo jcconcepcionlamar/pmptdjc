@@ -204,3 +204,6 @@ CREATE TABLE IF NOT EXISTS jira_conexiones (
   ultima_sync   TIMESTAMPTZ
 );
 ALTER TABLE jira_issues ADD COLUMN IF NOT EXISTS sitio VARCHAR(160);
+
+-- Agenda de reunión diaria
+CREATE TABLE IF NOT EXISTS reu_config (id INT PRIMARY KEY DEFAULT 1 CHECK (id = 1), config JSONB NOT NULL DEFAULT '{}');

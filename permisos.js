@@ -21,7 +21,7 @@ const PERMISOS = {
 const puede = (rol, permiso) => rol === 'admin' || (PERMISOS[permiso] || []).includes(rol);
 const permisosDe = rol => Object.keys(PERMISOS).filter(p => puede(rol, p));
 const PAGINAS = { '/': 'tablero', '/index.html': 'tablero', '/soporte.html': 'soporte', '/cotizaciones.html': 'cotizaciones', '/desempeno.html': 'desempeno',
-  '/informe.html': 'informe_colaborador' };
+  '/informe.html': 'informe_colaborador', '/reunion.html': 'informe_colaborador' };
 // Página de inicio de cada rol cuando no puede ver el tablero
 const inicio = rol => (puede(rol, 'tablero') ? '/' : puede(rol, 'cotizaciones') ? '/cotizaciones.html' : '/login.html');
 // Middleware: exige un permiso para una ruta

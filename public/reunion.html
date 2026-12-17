@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{marca} · Reunión diaria</title><link rel="stylesheet" href="bpstec.css">
+<style>
+.fila{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;align-items:end}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.estado{font-size:13px;color:var(--muted)}.estado b{color:var(--dark)}
+.aviso{border:1px dashed #d9b48a;background:#fff8ef;color:#8a4a10;border-radius:10px;padding:8px 12px;font-size:12px;margin-bottom:12px}
+#vista{width:100%;height:78vh;border:1px solid var(--line);border-radius:10px;background:#8a9693}
+textarea#cfg{font:12px/1.4 ui-monospace,Consolas,monospace;min-height:260px;white-space:pre}
+details.card>summary{cursor:pointer;font-weight:700;color:var(--dark)}
+</style></head><body>
+<div class="top"><span class="lg"><img class="logoEmp" src="logo.png" alt=""></span><div><h1>Agenda de Reunión Diaria - Seguimiento y Control</h1><small>Confidencial · Uso interno</small></div>
+<span class="sp"></span><a href="/" data-perm="tablero">Tablero</a><a href="soporte.html" data-perm="soporte">Soporte</a><a href="informe.html">Productividad</a><button class="lnk" id="salir">Salir</button></div><div class="band"></div>
+<main>
+<div class="aviso">Contiene datos personales (Ley 172-13). Cada líder entrega a cada persona solo su hoja. Lo que no se puede medir aparece como N/D.</div>
+<div class="card"><h2>Generar la agenda</h2>
+ <div class="fila">
+  <div><label for="fecha">Día de la reunión</label><input type="date" id="fecha"></div>
+  <div><label for="doc">Documento</label><select id="doc"><option value="paquete">Paquete completo (guía + hojas)</option><option value="guia">Guía del líder</option><option value="persona">Hoja de cada persona</option><option value="plan">Plan por épica</option><option value="semanal" data-perm="informe_gerencia">Seguimiento semanal (gerencia)</option></select></div>
+  <div><label for="equipo">Equipo</label><select id="equipo"><option value="">Todos</option></select></div>
+  <div><label for="persona">Persona</label><select id="persona"><option value="">Todas</option></select></div>
+ </div>
+ <div class="acts"><button class="btn" id="bVer">Ver agenda</button><button class="btn sec" id="bPrint">🖨 Imprimir / guardar PDF</button><button class="btn sec" id="bNueva">Abrir en pestaña nueva</button></div>
+ <p class="msg" id="msg"></p>
+ <p class="estado">Antes de generar, pulse ⟳ Sincronizar en el tablero. Para metas, documentación y horas, descargue la semana anterior en «Productividad» (versión semanal).</p>
+</div>
+<iframe id="vista" title="Vista previa de la agenda" hidden></iframe>
+<details class="card" id="cfgBox" data-perm="informe_gerencia" style="margin-top:14px"><summary>Equipos, líderes, personas, reglas y planes</summary>
+ <p class="estado">En cada persona, <b>alias</b> son los nombres con que aparece en los campos Developer_técnico o Analista_funcional de Jira. <b>claves</b> limita un equipo a sus tableros (p. ej. ["PSA"]); los tickets en Backlog no se cuentan. En <b>planes</b>, <b>epica</b> es la clave de Jira cuyas tareas se listan.</p>
+ <textarea id="cfg" spellcheck="false" aria-label="Configuración en JSON"></textarea>
+ <div class="acts"><button class="btn" id="cfgGuardar">Guardar</button><span class="estado" id="cfgMsg" role="status"></span></div>
+</details>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const api = async (u, o) => { const r = await fetch(u, o); const j = await r.json().catch(() => ({})); if (r.status === 401) location.href = '/login.html?r=/reunion.html'; if (!r.ok) throw new Error(j.error || 'Error ' + r.status); return j; };
+const msg = t => { $('msg').textContent = t || ''; $('msg').className = 'msg err'; };
+const d = new Date(); do d.setDate(d.getDate() + 1); while ([0, 6].includes(d.getDay()));
+$('fecha').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+let C = null;
+const opciones = (sel, lista, todo) => { sel.replaceChildren(new Option(todo, ''), ...lista.map(x => new Option(x, x))); };
+const personas = () => opciones($('persona'), C.equipos.filter(x => !$('equipo').value || x.nombre === $('equipo').value).flatMap(x => x.personas.map(p => p.nombre)), 'Todas');
+async function cargar() { try { C = await api('api/reunion/config'); opciones($('equipo'), C.equipos.map(x => x.nombre), 'Todos'); personas(); $('cfg').value = JSON.stringify(C, null, 1); } catch (e) { msg(e.message); } }
+$('equipo').onchange = personas;
+const url = () => 'api/reunion/vista?' + new URLSearchParams({ fecha: $('fecha').value, doc: $('doc').value, equipo: $('equipo').value, persona: $('persona').value });
+let imprimir = false;
+const ver = () => { msg(''); $('vista').hidden = false; $('vista').src = url(); };
+$('bVer').onclick = ver;
+$('bPrint').onclick = () => { imprimir = true; ver(); };
+$('bNueva').onclick = () => window.open(url(), '_blank', 'noopener');
+$('vista').addEventListener('load', () => { const w = $('vista').contentWindow, t = w.document.body.textContent.trim();
+  if (t.startsWith('{')) { try { msg(JSON.parse(t).error); $('vista').hidden = true; } catch (_) {} } else if (imprimir && t) w.print(); imprimir = false; });
+$('cfgGuardar').onclick = async () => { try { await api('api/reunion/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(JSON.parse($('cfg').value)) }); $('cfgMsg').textContent = 'Guardado.'; cargar(); } catch (e) { $('cfgMsg').textContent = e instanceof SyntaxError ? 'El JSON no es válido: ' + e.message : e.message; } };
+$('salir').onclick = () => fetch('api/auth/salir', { method: 'POST' }).then(() => location.href = '/login.html');
+cargar();
+</script>
+<script src="marca.js"></script><script src="acceso.js"></script><script src="numeros.js"></script><script src="tema.js"></script></body></html>

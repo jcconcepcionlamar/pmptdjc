@@ -47,6 +47,7 @@ for (const p of ['chart.js', 'chartjs-plugin-datalabels', 'jspdf', 'jspdf-autota
 app.use('/api', (req, res, next) => (req.user ? next() : res.status(401).json({ error: 'Inicie sesión con su correo.' })));
 app.use(require('./ia')({ db, requireRole: B.requireRole }));
 app.use(require('./informe')({ db, fetchJira, extraFields }));
+app.use(require('./reunion')({ db, fetchJira, extraFields }));
 
 // La configuración, la marca y el envío del informe son solo para administradores
 const localOnly = B.requireRole();
