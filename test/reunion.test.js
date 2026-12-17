@@ -12,4 +12,9 @@ assert.strictEqual(R.resumen(p, abiertos, null, null).mios.length, 4, 'sin Backl
 const html = R.documento({ C: R.POR_DEFECTO, fecha: '2026-12-18', ayer: '2026-12-17', datosAl: 'N/D', equipos: R.POR_DEFECTO.equipos, doc: 'paquete', persona: '', abiertos, cerradas: null, semana: null,
   planes: [{ ...R.POR_DEFECTO.planes[0], tareas: null }], logo: '', autor: 'x', marca: 'BPSTEC' });
 assert(!html.includes('<b>x</b>') && html.includes('N/D') && html.includes('Hoja 1/14'), 'hojas y escape');
+const hoy = R.ahoraRD(new Date('2026-12-18T11:05:00Z')); // viernes 07:05 en Santo Domingo
+assert.deepStrictEqual(hoy, { fecha: '2026-12-18', min: 425, dia: 5 });
+const envio = { activo: true, hora: '07:00', dias: [5] };
+assert(R.toca(envio, hoy));
+assert(!R.toca({ ...envio, activo: false }, hoy) && !R.toca({ ...envio, dias: [1] }, hoy) && !R.toca({ ...envio, hora: '05:00' }, hoy) && !R.toca({ ...envio, hora: '08:00' }, hoy));
 console.log('reunion: pruebas OK');

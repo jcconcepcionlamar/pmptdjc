@@ -3,6 +3,8 @@
 // Regla de honestidad: nunca se inventa; lo que no se puede medir dice N/D.
 //   GET/PUT /api/reunion/config     equipos, personas (con sus nombres en Jira), reglas y planes
 //   GET     /api/reunion/vista?fecha=AAAA-MM-DD&equipo=&persona=&doc=paquete|guia|persona|semanal|plan
+//   PUT     /api/reunion/envio      programación y correos de los líderes (gerencia)
+//   POST    /api/reunion/enviar     { fecha, equipo } envía los PDF a los líderes ahora (gerencia)
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
@@ -27,6 +29,7 @@ const POR_DEFECTO = {
       P('Miguel Ángel Marte', 'Developer', 'Miguelangel')],
       reglas: ['Máximo 2 tickets en curso por developer.', 'Lo que QA devolvió se corrige antes de empezar algo nuevo.', 'Un ticket entra a desarrollo con empresa, módulo y criterio de aceptación completos.', 'Documentar y registrar horas a las 4:15 p. m.'] },
   ],
+  envio: { activo: false, hora: '07:00', dias: [1, 2, 3, 4, 5], cc: 'proyectos@bpstec.do', correos: {} },
   planes: [{ equipo: 'Desarrollo', persona: 'Juan Ramón Fiallo', titulo: 'Plan portal eNCF', epica: 'PIBPSTEC-3659', con: 'Benjamín Rosario De Los Santos' }],
 };
 
@@ -157,7 +160,7 @@ function documento({ C, fecha, ayer, datosAl, equipos, doc, persona, abiertos, c
     if (doc === 'plan' || doc === 'paquete' || doc === 'persona') for (const pl of planes.filter(x => x.equipo === eq.nombre && gente.some(p => p.nombre === x.persona))) plan(pl);
   }
 
-  const cuerpo = hojas.map((h, n) => `<section class="pg"><div class="cab"><div class="lg">${logo ? `<img src="${logo}" alt="">` : ''}</div><div><div class="t">${informeTitulo}</div><div class="s">Gerencia de Proyectos y Transformación Digital</div><div class="s">${e(h.tipo)}</div></div>` +
+  const cuerpo = hojas.map((h, n) => `<section class="pg"><div class="cab"><div class="lg">${logo ? `<img src="${e(logo)}" alt="">` : ''}</div><div><div class="t">${informeTitulo}</div><div class="s">Gerencia de Proyectos y Transformación Digital</div><div class="s">${e(h.tipo)}</div></div>` +
     `<div class="r"><div>${larga(fecha)}</div><span class="chip">${h.chip}</span></div></div><div class="cu">${h.cuerpo}</div><div class="ci"><p>${e(C.frase)}</p><small>«${e(C.cita)}»<br>${e(C.cita_ref)}</small></div>` +
     `<div class="pp">${e(marca)} · ${e(autor)} · Datos de Jira al ${datosAl} · Hoja ${n + 1}/${hojas.length}<br>CONFIDENCIAL: uso exclusivo de ${e(marca)}. Contiene datos personales (Ley 172-13). Prohibido copiar o difundir sin autorización.</div></section>`).join('');
   const titulo = `${doc === 'persona' ? 'Agenda diaria y Seguimiento' : 'Agenda de Reunión Diaria - Seguimiento y Control'}${doc === 'guia' ? ' - Guía del líder' : ''}${persona ? ' - ' + persona : equipos.length === 1 ? ' - ' + equipos[0].nombre : ''} - ${fecha}`;
@@ -165,7 +168,36 @@ function documento({ C, fecha, ayer, datosAl, equipos, doc, persona, abiertos, c
 }
 const informeTitulo = 'Desempeño, productividad = resultado';
 
-module.exports = function reunion({ db, fetchJira, extraFields }) {
+const CORREO = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+const lista = v => String(v || '').split(/[,;\s]+/).filter(Boolean);
+// Hora de República Dominicana: { fecha: 'AAAA-MM-DD', min: minutos del día, dia: 1=lunes }
+const ahoraRD = (d = new Date()) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santo_Domingo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
+  const fecha = `${p.year}-${p.month}-${p.day}`;
+  return { fecha, min: +p.hour * 60 + +p.minute, dia: new Date(utc(fecha)).getUTCDay() || 7 };
+};
+// Toca enviar desde la hora programada y hasta una hora después (así un reinicio tarde no envía a destiempo)
+const toca = (envio, t) => { const [h, m] = String(envio?.hora || '').split(':').map(Number), desde = h * 60 + m; return !!envio?.activo && (envio.dias || []).includes(t.dia) && t.min >= desde && t.min < desde + 60; };
+
+// PDF con el Chromium del sistema (Chrome o Edge en Windows). Sin JavaScript: solo se imprime nuestro HTML.
+async function aPdf(documentos) {
+  const ruta = [process.env.CHROME_PATH, '/usr/bin/chromium-browser', '/usr/bin/chromium', 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(x => x && fs.existsSync(x));
+  if (!ruta) throw new Error('No hay un navegador en el servidor para generar los PDF (chromium).');
+  const nav = await require('puppeteer-core').launch({ executablePath: ruta, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  try {
+    const pg = await nav.newPage(); await pg.setJavaScriptEnabled(false);
+    const out = [];
+    for (const { nombre, html } of documentos) {
+      // «networkidle» no llega nunca con varias hojas: se espera la carga y, como máximo 5 s, las fuentes
+      await pg.setContent(html, { waitUntil: 'load', timeout: 60000 });
+      await Promise.race([pg.evaluate(() => document.fonts.ready.then(() => true)), new Promise(r => setTimeout(r, 5000))]);
+      out.push({ filename: nombre + '.pdf', content: Buffer.from(await pg.pdf({ printBackground: true, preferCSSPageSize: true })), contentType: 'application/pdf' });
+    }
+    return out;
+  } finally { await nav.close(); }
+}
+
+module.exports = function reunion({ db, fetchJira, extraFields, mailer }) {
   const r = express.Router(), q = (s, p) => db().query(s, p);
   const config = async () => ({ ...POR_DEFECTO, ...((await q('SELECT config FROM reu_config WHERE id=1')).rows[0]?.config || {}) });
   r.get('/api/reunion/config', exigir('informe_colaborador'), async (_req, res, next) => { try { res.json(await config()); } catch (err) { next(err); } });
@@ -179,13 +211,10 @@ module.exports = function reunion({ db, fetchJira, extraFields }) {
     } catch (err) { next(err); }
   });
   let logoDefecto = null;
-  r.get('/api/reunion/vista', exigir('informe_colaborador'), async (req, res, next) => {
-    try {
-      const doc = ['paquete', 'guia', 'persona', 'semanal', 'plan'].includes(req.query.doc) ? req.query.doc : 'paquete';
-      if (doc === 'semanal' && !puede(req.user.rol, 'informe_gerencia')) return res.status(403).json({ error: 'El seguimiento semanal es solo para gerencia y dirección.' });
-      const fecha = /^\d{4}-\d{2}-\d{2}$/.test(req.query.fecha || '') ? req.query.fecha : iso(habil(Date.now(), 1));
-      const C = await config(), equipos = C.equipos.filter(x => !req.query.equipo || x.nombre === req.query.equipo), persona = String(req.query.persona || '');
-      if (!equipos.length || (persona && !equipos.some(x => x.personas.some(p => p.nombre === persona)))) return res.status(404).json({ error: 'Ese equipo o persona no está configurado.' });
+  // Lee una vez los datos y devuelve la función que arma cada documento
+  async function preparar({ fecha, equipo = '', persona = '' }) {
+      const C = await config(), equipos = C.equipos.filter(x => !equipo || x.nombre === equipo);
+      if (!equipos.length || (persona && !equipos.some(x => x.personas.some(p => p.nombre === persona)))) throw Object.assign(new Error('Ese equipo o persona no está configurado.'), { status: 404 });
       const abiertos = (await q('SELECT clave, resumen, estado, prioridad, actualizada, developer, analista FROM jira_issues WHERE abierto')).rows;
       const ayer = iso(habil(utc(fecha), -1));
       // cerradas ayer y épicas: en vivo desde Jira (cuenta principal); si falla, la hoja dice N/D
@@ -213,14 +242,80 @@ module.exports = function reunion({ db, fetchJira, extraFields }) {
       }
       const emp = (await q('SELECT nombre, nombre_corto, logo, gerente, gerente_cargo FROM empresa WHERE id=1')).rows[0] || {};
       const ult = (await q("SELECT max(ejecutado) f FROM sync_log WHERE origen='jira' AND estado='ok'")).rows[0]?.f;
-      res.set('Content-Type', 'text/html; charset=utf-8').set('Cache-Control', 'no-store').send(documento({
+      return (doc, persona = '') => documento({
         C, fecha, ayer, datosAl: ult ? new Date(ult).toLocaleDateString('es-DO', { timeZone: 'America/Santo_Domingo' }) : 'N/D', equipos, doc, persona, abiertos, cerradas, semana, planes,
         logo: emp.logo || (logoDefecto ||= 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'public', 'logo.png')).toString('base64')),
         marca: emp.nombre_corto || emp.nombre || 'la empresa', autor: `Creado por ${emp.gerente || 'Gerencia'}${emp.gerente_cargo ? ', ' + emp.gerente_cargo : ''}`,
-      }));
+      });
+  }
+  const siguiente = () => iso(habil(utc(ahoraRD().fecha), 1));
+  const fechaDe = v => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : siguiente());
+  r.get('/api/reunion/vista', exigir('informe_colaborador'), async (req, res, next) => {
+    try {
+      const doc = ['paquete', 'guia', 'persona', 'semanal', 'plan'].includes(req.query.doc) ? req.query.doc : 'paquete';
+      if (doc === 'semanal' && !puede(req.user.rol, 'informe_gerencia')) return res.status(403).json({ error: 'El seguimiento semanal es solo para gerencia y dirección.' });
+      const persona = String(req.query.persona || '');
+      const armar = await preparar({ fecha: fechaDe(req.query.fecha), equipo: String(req.query.equipo || ''), persona });
+      res.set('Content-Type', 'text/html; charset=utf-8').set('Cache-Control', 'no-store').send(armar(doc, persona));
     } catch (err) { next(err); }
   });
+
+  // ── Envío a los líderes ──────────────────────────────────────────────────
+  // Cada líder recibe: paquete del equipo, su guía y la hoja de cada persona (copia a «cc»)
+  async function enviar(fecha, equipo = '') {
+    const C = await config(), envio = { ...POR_DEFECTO.envio, ...C.envio };
+    const equipos = C.equipos.filter(x => !equipo || x.nombre === equipo);
+    const { t, from } = mailer(), armar = await preparar({ fecha, equipo }), out = [];
+    for (const eq of equipos) {
+      const to = lista(envio.correos?.[eq.nombre]);
+      if (!to.length) { out.push({ equipo: eq.nombre, ok: false, detalle: 'sin correo del líder' }); continue; }
+      try {
+        const solo = await preparar({ fecha, equipo: eq.nombre });
+        const base = 'Agenda de Reunión Diaria - Seguimiento y Control';
+        const docs = [{ nombre: `${base} - ${eq.nombre} - ${fecha}`, html: solo('paquete') }, { nombre: `${base} - Guía del líder ${eq.nombre} - ${fecha}`, html: solo('guia') },
+          ...eq.personas.map(p => ({ nombre: `Agenda diaria y Seguimiento - ${p.nombre} - ${fecha}`, html: solo('persona', p.nombre) }))];
+        await t.sendMail({ from, to, cc: lista(envio.cc), subject: `${base} - ${eq.nombre} - ${fecha}`,
+          text: `Buenos días, ${eq.lider || ''}.\n\nAdjunto la agenda de la reunión diaria del ${larga(fecha)}: la guía y una hoja por persona. Por favor entregue a cada persona solo su hoja.\n\nCONFIDENCIAL: contiene datos personales (Ley 172-13).`,
+          attachments: await aPdf(docs) });
+        out.push({ equipo: eq.nombre, ok: true, detalle: `${to.join(', ')} · ${docs.length} PDF` });
+      } catch (err) { console.error('[reunion] envío', eq.nombre, err.message); out.push({ equipo: eq.nombre, ok: false, detalle: err.message.slice(0, 200) }); }
+    }
+    await q('INSERT INTO reu_envios (fecha, detalle) VALUES ($1,$2)', [fecha, out.map(x => `${x.equipo}: ${x.ok ? 'enviado' : 'NO enviado'} (${x.detalle})`).join(' | ').slice(0, 900)]);
+    return out;
+  }
+  let enviando = false;
+  r.post('/api/reunion/enviar', exigir('informe_gerencia'), async (req, res, next) => {
+    if (enviando) return res.status(409).json({ error: 'Ya hay un envío en curso.' });
+    enviando = true;
+    try { res.json({ resultados: await enviar(fechaDe(req.body?.fecha), String(req.body?.equipo || '')) }); } catch (err) { next(err); } finally { enviando = false; }
+  });
+  r.get('/api/reunion/envios', exigir('informe_gerencia'), async (_req, res, next) => { try { res.json((await q('SELECT fecha::text, detalle, enviado FROM reu_envios ORDER BY id DESC LIMIT 5')).rows); } catch (err) { next(err); } });
+  r.put('/api/reunion/envio', exigir('informe_gerencia'), async (req, res, next) => {
+    try {
+      const b = req.body || {}, C = await config();
+      const correos = Object.fromEntries(C.equipos.map(x => [x.nombre, lista(b.correos?.[x.nombre]).join(', ')]));
+      const envio = { activo: !!b.activo, hora: String(b.hora || ''), dias: [...new Set((Array.isArray(b.dias) ? b.dias : []).map(Number))].filter(d => d >= 1 && d <= 7), cc: lista(b.cc).join(', '), correos };
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(envio.hora)) return res.status(400).json({ error: 'Indique la hora como HH:MM.' });
+      const malo = [...Object.values(correos), envio.cc].flatMap(lista).find(x => !CORREO.test(x));
+      if (malo) return res.status(400).json({ error: `Correo no válido: ${malo}` });
+      if (envio.activo && (!envio.dias.length || !Object.values(correos).some(Boolean))) return res.status(400).json({ error: 'Para programar, elija al menos un día y un correo de líder.' });
+      await q(`INSERT INTO reu_config (id, config) VALUES (1, jsonb_build_object('envio', $1::jsonb)) ON CONFLICT (id) DO UPDATE SET config = reu_config.config || jsonb_build_object('envio', $1::jsonb)`, [JSON.stringify(envio)]);
+      res.json({ ok: true });
+    } catch (err) { next(err); }
+  });
+  // Programador: revisa cada minuto; reu_programado garantiza un solo envío por día aunque se reinicie
+  setInterval(async () => {
+    try {
+      const t = ahoraRD(), C = await config();
+      if (enviando || !toca(C.envio, t)) return;
+      if (!(await q('INSERT INTO reu_programado (fecha) VALUES ($1) ON CONFLICT DO NOTHING RETURNING fecha', [t.fecha])).rowCount) return;
+      enviando = true;
+      try { await enviar(t.fecha); }
+      catch (err) { await q('INSERT INTO reu_envios (fecha, detalle) VALUES ($1,$2)', [t.fecha, 'Envío programado con error: ' + err.message.slice(0, 300)]); }
+      finally { enviando = false; }
+    } catch (err) { console.error('[reunion] programador:', err.message); }
+  }, 60000).unref();
   r.use('/api/reunion', (err, _req, res, _next) => res.status(err.status || 500).json({ error: err.message }));
   return r;
 };
-Object.assign(module.exports, { POR_DEFECTO, esDe, nombres, top3, resumen, documento });
+Object.assign(module.exports, { POR_DEFECTO, esDe, nombres, top3, resumen, documento, toca, ahoraRD, aPdf });

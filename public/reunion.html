@@ -24,6 +24,18 @@ details.card>summary{cursor:pointer;font-weight:700;color:var(--dark)}
  <p class="msg" id="msg"></p>
  <p class="estado">Antes de generar, pulse ⟳ Sincronizar en el tablero. Para metas, documentación y horas, descargue la semana anterior en «Productividad» (versión semanal).</p>
 </div>
+<div class="card" data-perm="informe_gerencia" style="margin-top:14px"><h2>Enviar a los líderes</h2>
+ <p class="estado">Cada líder recibe en PDF el paquete del equipo, su guía y la hoja de cada persona. Usa el correo de envío de Configuración.</p>
+ <div class="fila" id="correos"></div>
+ <div class="fila" style="margin-top:8px">
+  <div><label for="cc">Copia a</label><input id="cc"></div>
+  <div><label for="hora">Hora (República Dominicana)</label><input type="time" id="hora"></div>
+  <div><label>Días</label><div id="dias" style="display:flex;gap:8px;flex-wrap:wrap"></div></div>
+ </div>
+ <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="activo" style="width:auto"> Enviar automáticamente en esos días y a esa hora (la agenda de ese mismo día)</label>
+ <div class="acts"><button class="btn" id="bEnviar">✉ Enviar ahora</button><button class="btn sec" id="bProg">Guardar correos y programación</button><span class="estado" id="envMsg" role="status"></span></div>
+ <ul class="estado" id="envios"></ul>
+</div>
 <iframe id="vista" title="Vista previa de la agenda" hidden></iframe>
 <details class="card" id="cfgBox" data-perm="informe_gerencia" style="margin-top:14px"><summary>Equipos, líderes, personas, reglas y planes</summary>
  <p class="estado">En cada persona, <b>alias</b> son los nombres con que aparece en los campos Developer_técnico o Analista_funcional de Jira. <b>claves</b> limita un equipo a sus tableros (p. ej. ["PSA"]); los tickets en Backlog no se cuentan. En <b>planes</b>, <b>epica</b> es la clave de Jira cuyas tareas se listan.</p>
@@ -40,8 +52,29 @@ $('fecha').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 let C = null;
 const opciones = (sel, lista, todo) => { sel.replaceChildren(new Option(todo, ''), ...lista.map(x => new Option(x, x))); };
 const personas = () => opciones($('persona'), C.equipos.filter(x => !$('equipo').value || x.nombre === $('equipo').value).flatMap(x => x.personas.map(p => p.nombre)), 'Todas');
-async function cargar() { try { C = await api('api/reunion/config'); opciones($('equipo'), C.equipos.map(x => x.nombre), 'Todos'); personas(); $('cfg').value = JSON.stringify(C, null, 1); } catch (e) { msg(e.message); } }
+async function cargar() { try { C = await api('api/reunion/config'); opciones($('equipo'), C.equipos.map(x => x.nombre), 'Todos'); personas(); $('cfg').value = JSON.stringify(C, null, 1); pintarEnvio(); } catch (e) { msg(e.message); } }
 $('equipo').onchange = personas;
+function pintarEnvio() {
+  const v = { hora: '07:00', dias: [1, 2, 3, 4, 5], cc: '', correos: {}, ...C.envio };
+  $('correos').replaceChildren(...C.equipos.map((x, i) => { const d = document.createElement('div'), l = document.createElement('label'), c = document.createElement('input');
+    l.htmlFor = c.id = 'co' + i; l.textContent = `Correo del líder · ${x.nombre} (${x.lider || ''})`; c.type = 'email'; c.multiple = true; c.dataset.eq = x.nombre; c.value = v.correos?.[x.nombre] || ''; d.append(l, c); return d; }));
+  $('cc').value = v.cc; $('hora').value = v.hora; $('activo').checked = !!v.activo;
+  $('dias').innerHTML = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((t, i) => `<label style="display:flex;gap:4px"><input type="checkbox" style="width:auto" value="${i + 1}" ${v.dias.includes(i + 1) ? 'checked' : ''}>${t}</label>`).join('');
+  historial();
+}
+async function historial() { try { $('envios').replaceChildren(...(await api('api/reunion/envios')).map(x => { const li = document.createElement('li'); li.textContent = `${new Date(x.enviado).toLocaleString('es-DO')} · reunión del ${x.fecha} · ${x.detalle}`; return li; })); } catch (_) {} }
+const datosEnvio = () => ({ activo: $('activo').checked, hora: $('hora').value, cc: $('cc').value, dias: [...document.querySelectorAll('#dias input:checked')].map(x => +x.value), correos: Object.fromEntries([...document.querySelectorAll('#correos input')].map(x => [x.dataset.eq, x.value])) });
+const guardarEnvio = () => api('api/reunion/envio', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datosEnvio()) });
+$('bProg').onclick = async () => { try { await guardarEnvio(); await cargar(); $('envMsg').textContent = $('activo').checked ? 'Guardado. El envío automático queda programado.' : 'Guardado. Sin envío automático.'; } catch (e) { $('envMsg').textContent = e.message; } };
+$('bEnviar').onclick = async () => {
+  const eq = $('equipo').value, para = Object.entries(datosEnvio().correos).filter(([k, v]) => v && (!eq || k === eq)).map(([k, v]) => `${k}: ${v}`);
+  if (!para.length) return $('envMsg').textContent = 'Escriba el correo de al menos un líder.';
+  if (!confirm(`Se enviará la agenda del ${$('fecha').value} a:\n${para.join('\n')}\nCopia: ${$('cc').value || '—'}\n\n¿Enviar?`)) return;
+  $('bEnviar').disabled = true; $('envMsg').textContent = 'Generando los PDF y enviando…';
+  try { await guardarEnvio(); const r = await api('api/reunion/enviar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fecha: $('fecha').value, equipo: eq }) });
+    await cargar(); $('envMsg').textContent = r.resultados.map(x => `${x.equipo}: ${x.ok ? 'enviado' : 'NO enviado, ' + x.detalle}`).join(' · '); } catch (e) { $('envMsg').textContent = e.message; }
+  $('bEnviar').disabled = false;
+};
 const url = () => 'api/reunion/vista?' + new URLSearchParams({ fecha: $('fecha').value, doc: $('doc').value, equipo: $('equipo').value, persona: $('persona').value });
 let imprimir = false;
 const ver = () => { msg(''); $('vista').hidden = false; $('vista').src = url(); };
