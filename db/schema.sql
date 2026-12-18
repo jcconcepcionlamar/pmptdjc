@@ -209,3 +209,14 @@ ALTER TABLE jira_issues ADD COLUMN IF NOT EXISTS sitio VARCHAR(160);
 CREATE TABLE IF NOT EXISTS reu_config (id INT PRIMARY KEY DEFAULT 1 CHECK (id = 1), config JSONB NOT NULL DEFAULT '{}');
 CREATE TABLE IF NOT EXISTS reu_envios (id SERIAL PRIMARY KEY, fecha DATE NOT NULL, detalle TEXT, enviado TIMESTAMPTZ NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS reu_programado (fecha DATE PRIMARY KEY);
+
+-- Historial completo de Jira: cierre, campos extra, estado de la sincronización y valores inferidos (nunca se escriben en Jira)
+ALTER TABLE jira_issues ADD COLUMN IF NOT EXISTS resuelta TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS prioridad_no TEXT, ADD COLUMN IF NOT EXISTS modulo TEXT,
+  ADD COLUMN IF NOT EXISTS clasif_inferida TEXT, ADD COLUMN IF NOT EXISTS clasif_confianza SMALLINT,
+  ADD COLUMN IF NOT EXISTS prioridad_inferida TEXT, ADD COLUMN IF NOT EXISTS prioridad_motivo TEXT;
+CREATE INDEX IF NOT EXISTS ix_issues_resuelta ON jira_issues (resuelta);
+CREATE INDEX IF NOT EXISTS ix_issues_actualizada ON jira_issues (actualizada);
+CREATE TABLE IF NOT EXISTS jira_sync_estado (sitio VARCHAR(160) PRIMARY KEY, completa TIMESTAMPTZ, ultima_ok TIMESTAMPTZ);
+
+-- Agenda diaria: lo que el líder edita antes de generar las hojas (una fila por día y equipo)
+CREATE TABLE IF NOT EXISTS reu_borrador (fecha DATE NOT NULL, equipo VARCHAR(80) NOT NULL, datos JSONB NOT NULL DEFAULT '{}', actualizado TIMESTAMPTZ NOT NULL DEFAULT now(), por VARCHAR(160), PRIMARY KEY (fecha, equipo));

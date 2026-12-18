@@ -18,7 +18,20 @@ table{width:100%;border-collapse:collapse}th{background:var(--dark);color:#fff;t
 .msg{min-height:18px;font-size:13px;margin-top:8px}.msg.err{color:var(--red)}.msg.ok{color:var(--green)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 footer{text-align:center;color:var(--muted);font-size:11px;padding:18px}
-/* Sobre el fondo dinámico: barra superior translúcida y textos sueltos claros */
-.top{background:linear-gradient(90deg,rgba(16,62,59,.92),rgba(22,108,94,.85));backdrop-filter:blur(6px)}
-footer{color:#b9d3ff}
-.card{box-shadow:0 8px 30px rgba(0,10,40,.35)}
+/* Sobre el fondo dinámico (login y página del cliente): barra superior translúcida y textos sueltos claros */
+body.conFondo .top{background:linear-gradient(90deg,rgba(16,62,59,.92),rgba(22,108,94,.85));backdrop-filter:blur(6px)}
+body.conFondo footer{color:#b9d3ff}
+body.conFondo .card{box-shadow:0 8px 30px rgba(0,10,40,.35)}
+.card{box-shadow:0 1px 3px rgba(16,62,59,.08)}
+.top{gap:10px 8px}.top a,.top button.lnk{padding:6px 10px;font-size:13px}.top a[aria-current]{background:#ffffff55;font-weight:600}
+/* Piezas comunes de las páginas internas (reunión, productividad, desempeño, cotizaciones) */
+.fila{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;align-items:end}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.estado{font-size:13px;color:var(--muted)}.estado b{color:var(--dark)}
+.aviso{border:1px dashed #d9b48a;background:#fff8ef;color:#8a4a10;border-radius:10px;padding:8px 12px;font-size:12px;margin-bottom:12px}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}.tabs button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;color:var(--dark)}
+.tabs button[aria-selected=true]{background:var(--dark);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi b{display:block;font-size:22px;color:var(--green)}.kpi small{color:var(--muted);font-size:11px}
+details.card>summary{cursor:pointer;font-weight:700;color:var(--dark)}
+tr.inac{opacity:.5}

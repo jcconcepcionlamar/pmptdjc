@@ -10,7 +10,7 @@
   const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
   cv.setAttribute('aria-hidden', 'true');
   cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none';
-  document.body.prepend(cv);
+  document.body.prepend(cv); document.body.classList.add('conFondo');
   document.body.style.background = T.base;
   const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let W, H, pistas = [], hex = [], pulsos = [], t = 0;

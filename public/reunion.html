@@ -1,13 +1,12 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{marca} · Reunión diaria</title><link rel="stylesheet" href="bpstec.css">
 <style>
-.fila{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;align-items:end}
-.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
-.estado{font-size:13px;color:var(--muted)}.estado b{color:var(--dark)}
-.aviso{border:1px dashed #d9b48a;background:#fff8ef;color:#8a4a10;border-radius:10px;padding:8px 12px;font-size:12px;margin-bottom:12px}
 #vista{width:100%;height:78vh;border:1px solid var(--line);border-radius:10px;background:#8a9693}
 textarea#cfg{font:12px/1.4 ui-monospace,Consolas,monospace;min-height:260px;white-space:pre}
-details.card>summary{cursor:pointer;font-weight:700;color:var(--dark)}
+.pers h3{margin:0 0 8px;color:var(--dark)}.pers h3 small{color:var(--muted);font-weight:400;margin-left:8px}
+.tk{width:100%;border-collapse:collapse;margin-bottom:8px}.tk td,.tk th{padding:4px 6px}.tk td.n{width:26px;font-weight:700;color:var(--green)}.tk .res{font-size:12px;color:var(--muted);min-width:220px}
+.tk input{padding:6px 8px}.tk .clave{width:150px}.tk th:nth-child(2){width:170px}.tk th:nth-child(4){width:36%}.tk th{text-align:left}.tk button{padding:3px 8px}
+.mini{background:#eef2f0;border:0;border-radius:6px;cursor:pointer;color:var(--dark);font:inherit}.mini:hover{background:var(--soft)}
 </style></head><body>
 <div class="top"><span class="lg"><img class="logoEmp" src="logo.png" alt=""></span><div><h1>Agenda de Reunión Diaria - Seguimiento y Control</h1><small>Confidencial · Uso interno</small></div>
 <span class="sp"></span><a href="/" data-perm="tablero">Tablero</a><a href="soporte.html" data-perm="soporte">Soporte</a><a href="informe.html">Productividad</a><button class="lnk" id="salir">Salir</button></div><div class="band"></div>
@@ -20,9 +19,19 @@ details.card>summary{cursor:pointer;font-weight:700;color:var(--dark)}
   <div><label for="equipo">Equipo</label><select id="equipo"><option value="">Todos</option></select></div>
   <div><label for="persona">Persona</label><select id="persona"><option value="">Todas</option></select></div>
  </div>
- <div class="acts"><button class="btn" id="bVer">Ver agenda</button><button class="btn sec" id="bPrint">🖨 Imprimir / guardar PDF</button><button class="btn sec" id="bNueva">Abrir en pestaña nueva</button></div>
+ <div class="acts"><button class="btn" id="bCargar">✎ Editar con los datos de Jira</button><button class="btn sec" id="bVer">Ver agenda</button><button class="btn sec" id="bPrint">🖨 Imprimir / guardar PDF</button><button class="btn sec" id="bNueva">Abrir en pestaña nueva</button></div>
  <p class="msg" id="msg"></p>
  <p class="estado">Antes de generar, pulse ⟳ Sincronizar en el tablero. Para metas, documentación y horas, descargue la semana anterior en «Productividad» (versión semanal).</p>
+</div>
+<div class="card" id="ed" hidden><h2>Preparar la agenda del día</h2>
+ <p class="estado">Jira propone el Top de cada persona. Cámbielo, agregue otras solicitudes (cualquier ticket de la base) y escriba lo que falte. Lo que no toque sigue la propuesta de Jira; lo que cambie queda fijo para ese día. <span id="edInfo"></span></p>
+ <div id="editor"></div>
+ <details class="card" style="margin:10px 0 0"><summary>Frase, reglas y decisiones del equipo</summary>
+  <div class="fila" style="margin-top:8px"><div><label for="eFrase">Frase del día</label><input id="eFrase"></div><div><label for="eCita">Cita</label><input id="eCita"></div><div><label for="eRef">Referencia de la cita</label><input id="eRef"></div></div>
+  <label for="eReglas" style="margin-top:8px">Reglas del equipo (una por línea)</label><textarea id="eReglas" rows="4"></textarea>
+  <label for="eNota" style="margin-top:8px">Nota del día para todo el equipo</label><textarea id="eNota" rows="2"></textarea>
+  <label style="margin-top:8px">Decisiones de hoy (ya escritas en la guía del líder)</label><div class="fila" id="eDec"></div></details>
+ <div class="acts"><button class="btn" id="bGen">✔ Generar agendas</button><button class="btn sec" id="bGuardar">Guardar borrador</button><button class="btn sec" id="bReset">Volver a la propuesta de Jira</button><span class="estado" id="edMsg" role="status"></span></div>
 </div>
 <div class="card" data-perm="informe_gerencia" style="margin-top:14px"><h2>Enviar a los líderes</h2>
  <p class="estado">Cada líder recibe en PDF el paquete del equipo, su guía y la hoja de cada persona. Usa el correo de envío de Configuración.</p>
@@ -84,7 +93,79 @@ $('bNueva').onclick = () => window.open(url(), '_blank', 'noopener');
 $('vista').addEventListener('load', () => { const w = $('vista').contentWindow, t = w.document.body.textContent.trim();
   if (t.startsWith('{')) { try { msg(JSON.parse(t).error); $('vista').hidden = true; } catch (_) {} } else if (imprimir && t) w.print(); imprimir = false; });
 $('cfgGuardar').onclick = async () => { try { await api('api/reunion/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(JSON.parse($('cfg').value)) }); $('cfgMsg').textContent = 'Guardado.'; cargar(); } catch (e) { $('cfgMsg').textContent = e instanceof SyntaxError ? 'El JSON no es válido: ' + e.message : e.message; } };
+// ── Editor de la agenda ──
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let B = null; const info = new Map();                     // B: lo que devuelve el servidor · info: clave → ticket (para mostrar el resumen)
+const emsg = t => { $('edMsg').textContent = t || ''; };
+const MAX = 6, sig = a => JSON.stringify(a);
+function filaTk(p, i, t) {
+  const tr = document.createElement('tr'), x = info.get(t.clave);
+  tr.innerHTML = `<td class="n">${i + 1}</td><td><input class="clave" list="dl${p}" value="${esc(t.clave)}" aria-label="Ticket" placeholder="PSA-1234"></td><td class="res">${x ? esc(x.resumen.slice(0, 90)) + ' · ' + esc(x.estado) : ''}</td>` +
+    `<td><input class="dec" value="${esc(t.decido)}" placeholder="Qué se decide hoy con este ticket" aria-label="Hoy decido"></td><td style="white-space:nowrap"><button class="mini" data-m="up" title="Subir">↑</button> <button class="mini" data-m="dn" title="Bajar">↓</button> <button class="mini" data-m="x" title="Quitar">✕</button></td>`;
+  return tr;
+}
+function numerar(tb) { [...tb.rows].forEach((r, i) => { r.cells[0].textContent = i + 1; }); }
+async function buscar(inp) {
+  const clave = inp.value.trim().toUpperCase(); inp.value = clave; const res = inp.closest('tr').querySelector('.res');
+  if (!clave) { res.textContent = ''; return; }
+  if (!info.has(clave)) { try { info.set(clave, await api('api/reunion/ticket?clave=' + encodeURIComponent(clave))); } catch (e) { res.textContent = '⚠ ' + e.message; return; } }
+  const x = info.get(clave); res.textContent = x.resumen.slice(0, 90) + ' · ' + x.estado + (x.abierto ? '' : ' · (cerrado)');
+}
+function pintarEditor() {
+  const D = B.datos || {}; info.clear();
+  for (const p of B.personas) for (const t of [...p.mios, ...p.auto]) info.set(t.clave, t);
+  $('editor').replaceChildren(...B.personas.map((p, n) => {
+    const g = D.personas?.[p.nombre] || {}, filas = g.top || p.auto.map(t => ({ clave: t.clave, decido: t.decido })), card = document.createElement('div');
+    card.className = 'card pers'; card.dataset.p = p.nombre;
+    card.innerHTML = `<h3>${esc(p.nombre)}<small>${esc(p.rol)} · ${p.abiertos} tickets abiertos</small></h3><datalist id="dl${n}">${p.mios.map(t => `<option value="${esc(t.clave)}">${esc(t.resumen.slice(0, 70))}</option>`).join('')}</datalist>` +
+      `<table class="tk"><thead><tr><th></th><th>Ticket</th><th>Qué es</th><th>Hoy decido</th><th></th></tr></thead><tbody></tbody></table>` +
+      `<div class="acts" style="margin:0 0 8px"><button class="btn sec" data-a="add">＋ Agregar ticket</button><button class="btn sec" data-a="auto">Propuesta de Jira</button></div>` +
+      `<div class="fila"><div><label>Tareas cerradas ayer</label><textarea rows="2" class="cer"></textarea></div><div><label>Nota del líder para ${esc(p.nombre.split(' ')[0])}</label><textarea rows="2" class="nota"></textarea></div></div>`;
+    const tb = card.querySelector('tbody'); tb.dataset.n = n;
+    filas.forEach((t, i) => tb.append(filaTk(n, i, t)));
+    card.querySelector('.cer').value = g.cerradas ?? (p.cerradas_auto ? p.cerradas_auto.join(', ') : ''); card.querySelector('.cer').placeholder = p.cerradas_auto ? 'Ninguna en Jira' : 'N/D · Jira no respondió';
+    card.querySelector('.nota').value = g.nota || '';
+    card.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const tr = b.closest('tr');
+      if (b.dataset.m === 'x') tr.remove(); else if (b.dataset.m === 'up' && tr.previousElementSibling) tr.after(tr.previousElementSibling); else if (b.dataset.m === 'dn' && tr.nextElementSibling) tr.before(tr.nextElementSibling);
+      else if (b.dataset.a === 'add') { if (tb.rows.length >= MAX) return emsg(`Máximo ${MAX} tickets por persona.`); tb.append(filaTk(n, tb.rows.length, { clave: '', decido: '' })); tb.lastElementChild.querySelector('.clave').focus(); }
+      else if (b.dataset.a === 'auto') { tb.replaceChildren(...p.auto.map((t, i) => filaTk(n, i, { clave: t.clave, decido: t.decido }))); }
+      numerar(tb);
+    };
+    card.addEventListener('change', e => { if (e.target.classList.contains('clave')) buscar(e.target); });
+    return card;
+  }));
+  $('eFrase').value = D.frase || B.frase; $('eCita').value = D.cita || B.cita; $('eRef').value = D.cita_ref || B.cita_ref; $('eReglas').value = (D.reglas || B.reglas).join('\n'); $('eNota').value = D.nota || '';
+  $('eDec').replaceChildren(...['1.', '2.', '3.', 'Estacionamiento'].map((t, i) => { const d = document.createElement('div'), l = document.createElement('label'), c = document.createElement('input'); l.textContent = t; c.value = D.decisiones?.[i] || ''; d.append(l, c); return d; }));
+  $('edInfo').textContent = B.guardado ? `Borrador guardado el ${new Date(B.guardado.actualizado).toLocaleString('es-DO')} por ${B.guardado.por}.` : 'Aún no hay borrador: se usa la propuesta de Jira.';
+  $('ed').hidden = false; $('ed').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+// Solo se guarda lo que el líder cambió respecto de la propuesta de Jira
+function recoger() {
+  const personas = {};
+  for (const card of document.querySelectorAll('#editor .pers')) {
+    const p = B.personas.find(x => x.nombre === card.dataset.p), o = {};
+    const top = [...card.querySelectorAll('tbody tr')].map(r => ({ clave: r.querySelector('.clave').value.trim().toUpperCase(), decido: r.querySelector('.dec').value.trim() })).filter(t => t.clave);
+    if (sig(top) !== sig(p.auto.map(t => ({ clave: t.clave, decido: t.decido })))) o.top = top;
+    const cer = card.querySelector('.cer').value.trim(); if (cer && cer !== (p.cerradas_auto || []).join(', ')) o.cerradas = cer;
+    const nota = card.querySelector('.nota').value.trim(); if (nota) o.nota = nota;
+    if (Object.keys(o).length) personas[p.nombre] = o;
+  }
+  const dif = (v, base) => (v.trim() && v.trim() !== base ? v.trim() : undefined), reglas = $('eReglas').value.split('\n').map(x => x.trim()).filter(Boolean);
+  return { personas, frase: dif($('eFrase').value, B.frase), cita: dif($('eCita').value, B.cita), cita_ref: dif($('eRef').value, B.cita_ref), nota: $('eNota').value.trim() || undefined,
+    reglas: sig(reglas) !== sig(B.reglas) ? reglas : undefined, decisiones: [...document.querySelectorAll('#eDec input')].map(x => x.value.trim()) };
+}
+const guardar = (extra = {}) => api('api/reunion/borrador', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fecha: $('fecha').value, equipo: $('equipo').value, datos: recoger(), ...extra }) });
+$('bCargar').onclick = async () => {
+  const eq = $('equipo').value; if (!eq) return msg('Elija un equipo para editar su agenda.'); msg('');
+  try { B = await api('api/reunion/borrador?' + new URLSearchParams({ fecha: $('fecha').value, equipo: eq })); pintarEditor(); emsg(''); } catch (e) { msg(e.message); }
+};
+$('bGuardar').onclick = async () => { try { await guardar(); emsg('Borrador guardado.'); } catch (e) { emsg(e.message); } };
+$('bGen').onclick = async () => { try { await guardar(); emsg('Generando…'); $('doc').value = 'paquete'; $('persona').value = ''; ver(); $('vista').scrollIntoView({ behavior: 'smooth' }); emsg('Listo: revise la vista y use «Imprimir / guardar PDF».'); } catch (e) { emsg(e.message); } };
+$('bReset').onclick = async () => { if (!confirm('Se descartan los cambios guardados de este día y equipo y vuelve la propuesta de Jira. ¿Continuar?')) return; try { await guardar({ restablecer: true }); $('bCargar').click(); } catch (e) { emsg(e.message); } };
+$('equipo').addEventListener('change', () => { $('ed').hidden = true; });
 $('salir').onclick = () => fetch('api/auth/salir', { method: 'POST' }).then(() => location.href = '/login.html');
 cargar();
 </script>
-<script src="marca.js"></script><script src="acceso.js"></script><script src="numeros.js"></script><script src="tema.js"></script></body></html>
+<script src="marca.js"></script><script src="nav.js"></script><script src="acceso.js"></script><script src="numeros.js"></script><script src="tema.js"></script></body></html>

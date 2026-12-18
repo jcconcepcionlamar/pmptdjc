@@ -56,17 +56,20 @@ const GRUPOS = [
   { et: 'Por asignar o fechar', color: '#f07f22', re: /./, decido: () => 'Asignar responsable y fecha, o cerrar.' },
 ];
 const PESO = { 'Muy Alta': 0, Highest: 0, Alta: 1, High: 1 };
-const grupoDe = t => GRUPOS.findIndex(g => g.re.test(t.estado));
-const top3 = ts => [...ts].sort((a, b) => grupoDe(a) - grupoDe(b) || (PESO[a.prioridad] ?? 2) - (PESO[b.prioridad] ?? 2) || String(b.actualizada).localeCompare(String(a.actualizada))).slice(0, 3);
+const grupoDe = t => { const i = GRUPOS.findIndex(g => g.re.test(t.estado || '')); return i < 0 ? GRUPOS.length - 1 : i; };
+const ordenados = ts => [...ts].sort((a, b) => grupoDe(a) - grupoDe(b) || (PESO[a.prioridad] ?? 2) - (PESO[b.prioridad] ?? 2) || String(b.actualizada).localeCompare(String(a.actualizada)));
+const top3 = ts => ordenados(ts).slice(0, 3);
 
 // Datos de una persona para su hoja
 // En la agenda cuentan los tickets ya comprometidos: el Backlog no; «claves» limita un equipo a sus tableros (p. ej. PSA)
 const enAgenda = (t, eq) => !/^backlog/i.test(t.estado) && (!eq?.claves?.length || eq.claves.some(k => t.clave.startsWith(k + '-')));
-function resumen(p, abiertos, cerradas, semana, eq) {
-  const set = nombres(p), mios = abiertos.filter(t => esDe(t, set) && enAgenda(t, eq)), top = top3(mios);
+// ov = lo que el líder editó para esta persona ({ top: [{clave, decido}], cerradas, nota }); porClave resuelve cualquier ticket de la base
+function resumen(p, abiertos, cerradas, semana, eq, ov, porClave) {
+  const set = nombres(p), mios = abiertos.filter(t => esDe(t, set) && enAgenda(t, eq));
+  const top = Array.isArray(ov?.top) ? ov.top.map(x => ({ ...(porClave?.get(x.clave) || { clave: x.clave, resumen: 'Ticket no encontrado en la base', estado: '', prioridad: '', actualizada: new Date() }), decido: x.decido || '' })) : top3(mios);
   const nombreSemana = semana && Object.keys(semana.P).find(n => set.has(norm(n)));
   return { mios, top, cierran: top.filter(t => grupoDe(t) === 0).length, trabados: top.filter(t => [1, 3].includes(grupoDe(t))).length, bloqueados: mios.filter(t => grupoDe(t) === 1).length,
-    cerradas: cerradas && cerradas.filter(t => esDe(t, set)), semana: nombreSemana ? semana.P[nombreSemana] : null };
+    cerradas: cerradas && cerradas.filter(t => esDe(t, set)), semana: nombreSemana ? semana.P[nombreSemana] : null, ov: ov || {} };
 }
 
 const consejos = (p, r) => {
@@ -102,10 +105,11 @@ table{width:100%;border-collapse:collapse;font-size:7.4pt}th{background:#0e6b4a;
 .ci{position:absolute;bottom:11mm;left:11mm;right:11mm;display:flex;justify-content:space-between;align-items:flex-end;gap:6mm}.ci p{margin:0;font-weight:700;font-size:10.5pt;color:#0e6b4a;max-width:115mm}.ci small{font-style:italic;color:#8a9896;text-align:right;max-width:66mm;font-size:6.4pt}
 .pp{position:absolute;bottom:3mm;left:11mm;right:11mm;border-top:1px solid #d9e2e1;padding-top:1mm;font-size:5.6pt;color:#6b7b78}`;
 
-function documento({ C, fecha, ayer, datosAl, equipos, doc, persona, abiertos, cerradas, semana, planes, logo, autor, marca }) {
+function documento({ C, fecha, ayer, datosAl, equipos, doc, persona, abiertos, cerradas, semana, planes, logo, autor, marca, borradores = {}, porClave }) {
   const hojas = [];
-  const pagina = (tipo, chip, cuerpo) => hojas.push({ tipo, chip, cuerpo });
-  const de = new Map(), res = p => de.get(p) || de.set(p, resumen(p, abiertos, cerradas, semana, equipos.find(x => x.personas.includes(p)))).get(p);
+  let borr = {};   // ediciones del líder para el equipo que se está armando
+  const pagina = (tipo, chip, cuerpo) => hojas.push({ tipo, chip, cuerpo, fr: { frase: borr.frase || C.frase, cita: borr.cita || C.cita, ref: borr.cita_ref || C.cita_ref } });
+  const de = new Map(), res = p => { if (!de.has(p)) { const eq = equipos.find(x => x.personas.includes(p)); de.set(p, resumen(p, abiertos, cerradas, semana, eq, borradores[eq?.nombre]?.personas?.[p.nombre], porClave)); } return de.get(p); };
 
   const guia = eq => pagina('Agenda de Reunión Diaria - Seguimiento y Control · Guía del líder', 'CONFIDENCIAL · EQUIPO',
     `<h1>Reunión diaria · ${e(eq.nombre)}</h1><div class="sub">Líder: ${e(eq.lider)}</div><h3>Los 15 minutos, de pie</h3>` +
@@ -113,7 +117,7 @@ function documento({ C, fecha, ayer, datosAl, equipos, doc, persona, abiertos, c
     `<div class="nota">0–2 el líder dice qué está en riesgo hoy · 11–14 reasignar, escalar o cerrar · 14–15 «estacionamiento»: lo largo se agenda aparte.</div>` +
     `<h3>Mi equipo hoy</h3><table><tr><th>Persona</th><th class="n">Abiertos</th><th>Top 3 propuesto</th><th>Antes de la reunión</th></tr>` +
     eq.personas.map(p => { const r = res(p); return `<tr><td><b>${e(p.nombre)}</b></td><td class="n">${r.mios.length}</td><td>${r.top.map(t => e(t.clave)).join(' · ') || 'N/D'}</td><td>☐ Top 3 listo ☐ Horas de ayer</td></tr>`; }).join('') + `</table>` +
-    `<h3>Reglas del equipo</h3><div class="caja">${(eq.reglas || []).map(x => `• ${e(x)}`).join('<br>')}</div><h3>Decisiones de hoy</h3>${['1.', '2.', '3.', 'Estacionamiento:'].map(x => `<div class="ln">${x}</div>`).join('')}` +
+    `<h3>Reglas del equipo</h3><div class="caja">${(borr.reglas?.length ? borr.reglas : eq.reglas || []).map(x => `• ${e(x)}`).join('<br>')}</div>${borr.nota ? `<h3>Nota del día</h3><div class="caja">${e(borr.nota)}</div>` : ''}<h3>Decisiones de hoy</h3>${['1.', '2.', '3.', 'Estacionamiento:'].map((x, i) => `<div class="ln">${x}${borr.decisiones?.[i] ? '&nbsp;<span style="color:#1c2b2a">' + e(borr.decisiones[i]) + '</span>' : ''}</div>`).join('')}` +
     `<h3>Consejos para el líder</h3><div class="tips">${[['Reparte la carga', (() => { const o = eq.personas.map(p => [p.nombre, res(p).mios.length]).sort((a, b) => b[1] - a[1]); return o.length > 1 ? `${o[0][0]} tiene ${o[0][1]} tickets y ${o.at(-1)[0]} ${o.at(-1)[1]}: confirma si es la realidad.` : 'Confirma que la carga refleje la realidad.'; })()],
       ['Que QA no se acumule', 'Los tickets en prueba se deciden a diario: programa una ventana de QA.'], ['Escribe la causa', 'Cada cierre dice qué se cambió y cómo se probó.'], ['Pide ayuda temprano', 'Un bloqueo de 1 día se dice en la reunión, no el viernes.']].map(([a, b]) => `<div class="tip"><b>${a}</b>${e(b)}</div>`).join('')}</div>`);
 
@@ -124,17 +128,17 @@ function documento({ C, fecha, ayer, datosAl, equipos, doc, persona, abiertos, c
     const r = res(p), s = r.semana, i = s?.ind, hp = s?.lab ? Math.round(100 * s.ht / s.lab) : null;
     pagina('Agenda diaria y Seguimiento · 15 minutos de pie', 'CONFIDENCIAL · PERSONAL',
       `<h1>${e(p.nombre)}</h1><div class="sub">${e(p.rol)} · ${e(eq.nombre)}</div>` +
-      `<div class="k">${[[r.mios.length, 'tickets abiertos (sin Backlog)'], [r.top.length, 'Top 3 de hoy'], [r.cierran, 'para cerrar hoy'], [r.trabados, 'por destrabar o asignar'], ['2 min', 'mi turno en la reunión']].map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('')}</div>` +
-      `<h3>Mi Top 3 de hoy</h3>${r.top.map((t, n) => { const g = GRUPOS[grupoDe(t)], f = new Date(t.actualizada);
-        return `<div class="top" style="border-left-color:${g.color}"><b>${n + 1}</b><div class="d"><strong>${e(t.clave)}</strong><em style="background:${g.color}">${g.et}</em><div class="m">${e(String(t.resumen).slice(0, 95))} · ${e(t.estado)} · movido en ${MESES[f.getUTCMonth()]} ${f.getUTCFullYear()}</div><b>Hoy decido:</b> ${g.decido(t)}</div><i></i></div>`; }).join('') || '<div class="caja">No hay tickets abiertos a tu nombre en Developer_técnico ni Analista_funcional.</div>'}` +
-      `<h3>Seguimiento de ayer (${corta(ayer)})</h3><div class="tr"><div><b>Tareas cerradas ayer</b>${r.cerradas == null ? 'N/D · Jira no respondió' : r.cerradas.length ? r.cerradas.slice(0, 5).map(t => e(t.clave)).join(', ') + (r.cerradas.length > 5 ? ` y ${r.cerradas.length - 5} más` : '') : `Ninguna en Jira el ${corta(ayer)}`}</div>` +
+      `<div class="k">${[[r.mios.length, 'tickets abiertos (sin Backlog)'], [r.top.length, r.top.length === 3 ? 'Top 3 de hoy' : 'prioridades de hoy'], [r.cierran, 'para cerrar hoy'], [r.trabados, 'por destrabar o asignar'], ['2 min', 'mi turno en la reunión']].map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('')}</div>` +
+      `<h3>${r.top.length === 3 ? 'Mi Top 3 de hoy' : 'Mi lista de hoy'}</h3>${r.top.map((t, n) => { const g = GRUPOS[grupoDe(t)], f = new Date(t.actualizada);
+        return `<div class="top" style="border-left-color:${g.color}"><b>${n + 1}</b><div class="d"><strong>${e(t.clave)}</strong><em style="background:${g.color}">${g.et}</em><div class="m">${e(String(t.resumen).slice(0, 95))} · ${e(t.estado)} · movido en ${MESES[f.getUTCMonth()]} ${f.getUTCFullYear()}</div><b>Hoy decido:</b> ${t.decido ? e(t.decido) : g.decido(t)}</div><i></i></div>`; }).join('') || '<div class="caja">No hay tickets abiertos a tu nombre en Developer_técnico ni Analista_funcional.</div>'}${r.ov.nota ? `<div class="caja" style="margin-top:1.5mm"><b>Nota del líder:</b> ${e(r.ov.nota)}</div>` : ''}` +
+      `<h3>Seguimiento de ayer (${corta(ayer)})</h3><div class="tr"><div><b>Tareas cerradas ayer</b>${r.ov.cerradas ? e(r.ov.cerradas) : r.cerradas == null ? 'N/D · Jira no respondió' : r.cerradas.length ? r.cerradas.slice(0, 5).map(t => e(t.clave)).join(', ') + (r.cerradas.length > 5 ? ` y ${r.cerradas.length - 5} más` : '') : `Ninguna en Jira el ${corta(ayer)}`}</div>` +
       `<div><b>Calidad de la documentación</b>${i?.doc == null ? 'N/D · se mide leyendo la solución escrita al cerrar' : `${i.doc}% · ${i.doc >= 80 ? 'Buena' : i.doc >= 50 ? 'Aceptable' : 'Por mejorar'} (semana ${corta(semana.ini)})`}</div>` +
       `<div><b>Horas registradas</b>${!s || !s.ht ? 'N/D · usa tu propia cuenta para que tus horas se vean' : `${String(Math.round(s.ht * 10) / 10).replace('.', ',')} de ${s.lab} h (${hp}%) (semana ${corta(semana.ini)})`}</div></div>` +
       `<h3>Mis 3 respuestas para la reunión</h3>${['Lo que cerré o avancé ayer:', 'Hoy me comprometo a:', 'Me bloquea (con nombre y fecha):'].map(x => `<div class="ln">${x}</div>`).join('')}` +
       `<h3>Mis metas ${semana ? `(semana del ${corta(semana.ini)})` : 'de la semana'}</h3>` +
       (i ? `<div class="metas">${barra('Cierres con evidencia', i.evid, 100)}${barra('Solución escrita', i.sol, 100)}${barra('Tickets con horas', i.pwl, 100)}${barra('Reaperturas', i.reab, 5, true)}${barra('Respuesta visible al cliente*', i.fb, 90)}${barra('Cierre en 7 días*', i.cierre, 70)}</div>`
         : '<div class="nota">N/D: las seis metas se llenan al descargar los datos de la semana anterior en «Productividad» (versión semanal).</div>') +
-      `<h3>Consejos para el día</h3><div class="tips">${consejos(p, r).map(([a, b]) => `<div class="tip"><b>${a}</b>${e(b)}</div>`).join('')}</div><div class="firmas"><div>Colaborador</div><div>Líder</div></div>`);
+      `${(n => (n ? `<h3>Consejos para el día</h3><div class="tips">${consejos(p, r).slice(0, n).map(([a, b]) => `<div class="tip"><b>${a}</b>${e(b)}</div>`).join('')}</div>` : ''))(r.top.length <= 3 ? 4 : r.top.length <= 5 ? 2 : 0)}<div class="firmas"><div>Colaborador</div><div>Líder</div></div>`);
   };
 
   const plan = pl => pagina(`Agenda diaria y Seguimiento · ${pl.titulo}`, 'CONFIDENCIAL · PERSONAL',
@@ -155,13 +159,14 @@ function documento({ C, fecha, ayer, datosAl, equipos, doc, persona, abiertos, c
   else for (const eq of equipos) {
     const gente = persona ? eq.personas.filter(p => p.nombre === persona) : eq.personas;
     if (!gente.length) continue;
+    borr = borradores[eq.nombre] || {};
     if (doc === 'guia' || doc === 'paquete') guia(eq);
     if (doc === 'persona' || doc === 'paquete') for (const p of gente) hoja(p, eq);
     if (doc === 'plan' || doc === 'paquete' || doc === 'persona') for (const pl of planes.filter(x => x.equipo === eq.nombre && gente.some(p => p.nombre === x.persona))) plan(pl);
   }
 
   const cuerpo = hojas.map((h, n) => `<section class="pg"><div class="cab"><div class="lg">${logo ? `<img src="${e(logo)}" alt="">` : ''}</div><div><div class="t">${informeTitulo}</div><div class="s">Gerencia de Proyectos y Transformación Digital</div><div class="s">${e(h.tipo)}</div></div>` +
-    `<div class="r"><div>${larga(fecha)}</div><span class="chip">${h.chip}</span></div></div><div class="cu">${h.cuerpo}</div><div class="ci"><p>${e(C.frase)}</p><small>«${e(C.cita)}»<br>${e(C.cita_ref)}</small></div>` +
+    `<div class="r"><div>${larga(fecha)}</div><span class="chip">${h.chip}</span></div></div><div class="cu">${h.cuerpo}</div><div class="ci"><p>${e(h.fr.frase)}</p><small>«${e(h.fr.cita)}»<br>${e(h.fr.ref)}</small></div>` +
     `<div class="pp">${e(marca)} · ${e(autor)} · Datos de Jira al ${datosAl} · Hoja ${n + 1}/${hojas.length}<br>CONFIDENCIAL: uso exclusivo de ${e(marca)}. Contiene datos personales (Ley 172-13). Prohibido copiar o difundir sin autorización.</div></section>`).join('');
   const titulo = `${doc === 'persona' ? 'Agenda diaria y Seguimiento' : 'Agenda de Reunión Diaria - Seguimiento y Control'}${doc === 'guia' ? ' - Guía del líder' : ''}${persona ? ' - ' + persona : equipos.length === 1 ? ' - ' + equipos[0].nombre : ''} - ${fecha}`;
   return `<!doctype html><html lang="es"><meta charset="utf-8"><title>${e(titulo)}</title><link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet"><style>${CSS}</style><body>${cuerpo}</body></html>`;
@@ -212,14 +217,24 @@ module.exports = function reunion({ db, fetchJira, extraFields, mailer }) {
   });
   let logoDefecto = null;
   // Lee una vez los datos y devuelve la función que arma cada documento
-  async function preparar({ fecha, equipo = '', persona = '' }) {
+  async function preparar({ fecha, equipo = '', persona = '', borrador = true }) {
       const C = await config(), equipos = C.equipos.filter(x => !equipo || x.nombre === equipo);
       if (!equipos.length || (persona && !equipos.some(x => x.personas.some(p => p.nombre === persona)))) throw Object.assign(new Error('Ese equipo o persona no está configurado.'), { status: 404 });
-      const abiertos = (await q('SELECT clave, resumen, estado, prioridad, actualizada, developer, analista FROM jira_issues WHERE abierto')).rows;
+      // la prioridad sugerida (ver clasificar.js) solo reemplaza a «Normal», que es el valor por defecto de Jira
+      const COLS = "clave, resumen, estado, COALESCE(prioridad_inferida, prioridad) AS prioridad, actualizada, developer, analista";
+      const abiertos = (await q(`SELECT ${COLS} FROM jira_issues WHERE abierto`)).rows;
+      const bor = borrador ? Object.fromEntries((await q('SELECT equipo, datos FROM reu_borrador WHERE fecha=$1', [fecha])).rows.map(x => [x.equipo, x.datos])) : {};
+      // tickets que el líder agregó a mano (pueden estar cerrados o ser de otro equipo)
+      const porClave = new Map(abiertos.map(t => [t.clave, t]));
+      const extra = [...new Set(Object.values(bor).flatMap(b => Object.values(b.personas || {}).flatMap(pp => (pp.top || []).map(x => x.clave))))].filter(k => !porClave.has(k));
+      if (extra.length) for (const t of (await q(`SELECT ${COLS} FROM jira_issues WHERE clave = ANY($1)`, [extra])).rows) porClave.set(t.clave, t);
       const ayer = iso(habil(utc(fecha), -1));
-      // cerradas ayer y épicas: en vivo desde Jira (cuenta principal); si falla, la hoja dice N/D
+      // cerradas ayer: de la base (ya trae todo el historial); si aún no hubo carga completa, en vivo desde Jira. Si falla, la hoja dice N/D
       let cerradas = null; const planes = [];
-      try {
+      const zona = "America/Santo_Domingo";
+      if ((await q('SELECT 1 FROM jira_sync_estado WHERE completa IS NOT NULL LIMIT 1')).rowCount) {
+        cerradas = (await q(`SELECT clave, analista, developer FROM jira_issues WHERE resuelta >= ($1::date)::timestamp AT TIME ZONE '${zona}' AND resuelta < ($1::date + 1)::timestamp AT TIME ZONE '${zona}'`, [ayer])).rows;
+      } else try {
         const x = await extraFields();
         cerradas = (await fetchJira(`resolutiondate >= "${ayer}" AND resolutiondate < "${iso(utc(ayer) + DIA)}"`, [x.analista, x.developer, 'summary'].filter(Boolean)))
           .map(i => { const v = id => { const a = id ? i.fields[id] : null; return Array.isArray(a) ? a.join(',') : a?.value || a || ''; }; return { clave: i.key, analista: v(x.analista), developer: v(x.developer) }; });
@@ -242,11 +257,13 @@ module.exports = function reunion({ db, fetchJira, extraFields, mailer }) {
       }
       const emp = (await q('SELECT nombre, nombre_corto, logo, gerente, gerente_cargo FROM empresa WHERE id=1')).rows[0] || {};
       const ult = (await q("SELECT max(ejecutado) f FROM sync_log WHERE origen='jira' AND estado='ok'")).rows[0]?.f;
-      return (doc, persona = '') => documento({
-        C, fecha, ayer, datosAl: ult ? new Date(ult).toLocaleDateString('es-DO', { timeZone: 'America/Santo_Domingo' }) : 'N/D', equipos, doc, persona, abiertos, cerradas, semana, planes,
+      const armar = (doc, persona = '') => documento({
+        C, fecha, ayer, datosAl: ult ? new Date(ult).toLocaleDateString('es-DO', { timeZone: 'America/Santo_Domingo' }) : 'N/D', equipos, doc, persona, abiertos, cerradas, semana, planes, borradores: bor, porClave,
         logo: emp.logo || (logoDefecto ||= 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'public', 'logo.png')).toString('base64')),
         marca: emp.nombre_corto || emp.nombre || 'la empresa', autor: `Creado por ${emp.gerente || 'Gerencia'}${emp.gerente_cargo ? ', ' + emp.gerente_cargo : ''}`,
       });
+      armar.base = { C, equipos, abiertos, cerradas, semana, bor };
+      return armar;
   }
   const siguiente = () => iso(habil(utc(ahoraRD().fecha), 1));
   const fechaDe = v => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : siguiente());
@@ -255,8 +272,53 @@ module.exports = function reunion({ db, fetchJira, extraFields, mailer }) {
       const doc = ['paquete', 'guia', 'persona', 'semanal', 'plan'].includes(req.query.doc) ? req.query.doc : 'paquete';
       if (doc === 'semanal' && !puede(req.user.rol, 'informe_gerencia')) return res.status(403).json({ error: 'El seguimiento semanal es solo para gerencia y dirección.' });
       const persona = String(req.query.persona || '');
-      const armar = await preparar({ fecha: fechaDe(req.query.fecha), equipo: String(req.query.equipo || ''), persona });
+      const armar = await preparar({ fecha: fechaDe(req.query.fecha), equipo: String(req.query.equipo || ''), persona, borrador: req.query.borrador !== '0' });
       res.set('Content-Type', 'text/html; charset=utf-8').set('Cache-Control', 'no-store').send(armar(doc, persona));
+    } catch (err) { next(err); }
+  });
+
+  // ── Editor de la agenda: el líder revisa lo que sale de Jira, lo corrige, agrega solicitudes y luego genera las hojas ──
+  const LIMITE = { top: 6, texto: 600 };   // más de 6 no cabe en la hoja A4
+  const txt = (v, n = LIMITE.texto) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const CLAVE = /^[A-Za-z0-9_]+(:[A-Za-z0-9_]+)?-\d+$/;
+  r.get('/api/reunion/borrador', exigir('informe_colaborador'), async (req, res, next) => {
+    try {
+      const fecha = fechaDe(req.query.fecha), equipo = String(req.query.equipo || '');
+      const armar = await preparar({ fecha, equipo, borrador: false }), { C, equipos, abiertos, cerradas, semana } = armar.base;
+      if (!equipo || equipos.length !== 1) return res.status(400).json({ error: 'Elija un equipo.' });
+      const eq = equipos[0], guardado = (await q('SELECT datos, actualizado, por FROM reu_borrador WHERE fecha=$1 AND equipo=$2', [fecha, equipo])).rows[0];
+      res.json({ fecha, equipo, lider: eq.lider, frase: C.frase, cita: C.cita, cita_ref: C.cita_ref, reglas: eq.reglas || [], guardado: guardado ? { actualizado: guardado.actualizado, por: guardado.por } : null, datos: guardado?.datos || {},
+        personas: eq.personas.map(p => { const x = resumen(p, abiertos, cerradas, semana, eq), pr = t => ({ clave: t.clave, resumen: t.resumen, estado: t.estado, prioridad: t.prioridad });
+          return { nombre: p.nombre, rol: p.rol, abiertos: x.mios.length, cerradas_auto: x.cerradas ? x.cerradas.map(t => t.clave) : null,
+            auto: x.top.map(t => ({ ...pr(t), grupo: GRUPOS[grupoDe(t)].et, decido: GRUPOS[grupoDe(t)].decido(t) })), mios: ordenados(x.mios).slice(0, 150).map(pr) }; }) });
+    } catch (err) { next(err); }
+  });
+  r.get('/api/reunion/ticket', exigir('informe_colaborador'), async (req, res, next) => {
+    try {
+      const clave = String(req.query.clave || '').trim().toUpperCase();
+      if (!CLAVE.test(clave)) return res.status(400).json({ error: 'Escriba la clave del ticket, por ejemplo PSA-1234.' });
+      const t = (await q('SELECT clave, resumen, estado, COALESCE(prioridad_inferida, prioridad) AS prioridad, abierto, asignado FROM jira_issues WHERE clave=$1', [clave])).rows[0];
+      if (!t) return res.status(404).json({ error: `${clave} no está en la base: pulse ⟳ Sincronizar o revise la clave.` });
+      res.json(t);
+    } catch (err) { next(err); }
+  });
+  r.put('/api/reunion/borrador', exigir('informe_colaborador'), async (req, res, next) => {
+    try {
+      const b = req.body || {}, fecha = fechaDe(b.fecha), equipo = String(b.equipo || ''), C = await config(), eq = C.equipos.find(x => x.nombre === equipo);
+      if (!eq) return res.status(404).json({ error: 'Ese equipo no está configurado.' });
+      const d = b.datos || {}, personas = {};
+      for (const p of eq.personas) {
+        const o = d.personas?.[p.nombre]; if (!o) continue;
+        const top = Array.isArray(o.top) ? o.top.slice(0, LIMITE.top).map(x => ({ clave: String(x?.clave || '').trim().toUpperCase(), decido: txt(x?.decido, 200) })) : undefined;
+        if (top?.some(x => !CLAVE.test(x.clave))) return res.status(400).json({ error: `Revise las claves de ${p.nombre}: cada ticket se escribe como PSA-1234.` });
+        personas[p.nombre] = { ...(top ? { top } : {}), ...(o.cerradas ? { cerradas: txt(o.cerradas) } : {}), ...(o.nota ? { nota: txt(o.nota) } : {}) };
+      }
+      const datos = { personas, ...(d.nota ? { nota: txt(d.nota) } : {}), ...(d.frase ? { frase: txt(d.frase, 300) } : {}), ...(d.cita ? { cita: txt(d.cita, 300) } : {}), ...(d.cita_ref ? { cita_ref: txt(d.cita_ref, 120) } : {}),
+        ...(Array.isArray(d.reglas) && d.reglas.some(Boolean) ? { reglas: d.reglas.map(x => txt(x, 300)).filter(Boolean).slice(0, 12) } : {}),
+        ...(Array.isArray(d.decisiones) && d.decisiones.some(Boolean) ? { decisiones: d.decisiones.slice(0, 4).map(x => txt(x, 200)) } : {}) };
+      if (b.restablecer) { await q('DELETE FROM reu_borrador WHERE fecha=$1 AND equipo=$2', [fecha, equipo]); return res.json({ ok: true, restablecido: true }); }
+      await q(`INSERT INTO reu_borrador (fecha, equipo, datos, por) VALUES ($1,$2,$3,$4) ON CONFLICT (fecha, equipo) DO UPDATE SET datos=$3, por=$4, actualizado=now()`, [fecha, equipo, JSON.stringify(datos), req.user.email]);
+      res.json({ ok: true });
     } catch (err) { next(err); }
   });
 

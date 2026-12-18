@@ -17,4 +17,13 @@ assert.deepStrictEqual(hoy, { fecha: '2026-12-18', min: 425, dia: 5 });
 const envio = { activo: true, hora: '07:00', dias: [5] };
 assert(R.toca(envio, hoy));
 assert(!R.toca({ ...envio, activo: false }, hoy) && !R.toca({ ...envio, dias: [1] }, hoy) && !R.toca({ ...envio, hora: '05:00' }, hoy) && !R.toca({ ...envio, hora: '08:00' }, hoy));
+// Ediciones del líder: Top propio con un ticket de otro equipo, nota y decisión escritas a mano; lo editado se escapa
+const porClave = new Map([...abiertos, { clave: 'PSA-9', estado: 'Resuelto', prioridad: 'Alta', resumen: 'Otro <i>ticket</i>', actualizada: '2026-01-01' }].map(x => [x.clave, x]));
+const ov = { top: [{ clave: 'PSA-9', decido: 'Cerrar hoy' }, { clave: 'NOEXISTE-1', decido: '' }], nota: 'Ojo <b>QA</b>' };
+const r = R.resumen(p, abiertos, null, null, undefined, ov, porClave);
+assert.deepStrictEqual(r.top.map(x => x.clave), ['PSA-9', 'NOEXISTE-1']);
+assert.strictEqual(r.mios.length, 4, 'agregar tickets no cambia los abiertos de la persona');
+const h2 = R.documento({ C: R.POR_DEFECTO, fecha: '2026-12-18', ayer: '2026-12-17', datosAl: 'N/D', equipos: [R.POR_DEFECTO.equipos[2]], doc: 'persona', persona: 'Kelvin Adames', abiertos, cerradas: null, semana: null, planes: [], logo: '', autor: 'x', marca: 'BPSTEC',
+  borradores: { Desarrollo: { personas: { 'Kelvin Adames': ov }, frase: 'Frase del líder' } }, porClave });
+assert(h2.includes('PSA-9') && h2.includes('Cerrar hoy') && h2.includes('Ticket no encontrado') && h2.includes('Frase del líder') && !h2.includes('<b>QA</b>') && h2.includes('Ojo &lt;b&gt;QA&lt;/b&gt;'), 'borrador del líder');
 console.log('reunion: pruebas OK');

@@ -1,11 +1,8 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gestión de Proyectos Inteligente · Cotizaciones</title><link rel="stylesheet" href="bpstec.css">
 <style>
-.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}.tabs button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;color:var(--dark)}
-.tabs button[aria-selected=true]{background:var(--dark);color:#fff}
 .flow{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0}.flow span{flex:1 1 100px;text-align:center;font-size:11px;padding:8px 4px;border-radius:8px;background:#eef2f0;color:var(--muted);border:2px solid transparent}
 .flow span.done{background:var(--soft);color:var(--green)}.flow span.now{border-color:var(--orange);background:#fff8f1;color:#a85a1c;font-weight:700}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}.kpi b{display:block;font-size:24px;color:var(--green)}
 .items td input{padding:6px}.right{text-align:right}.tl{border-left:3px solid var(--green);padding-left:12px}.tl div{margin-bottom:8px;font-size:13px}
 tr.inac{opacity:.5}.acts{display:flex;gap:6px;flex-wrap:wrap}.acts .btn{padding:6px 10px;font-size:12px}
 @media print{.top,.band,.tabs,.acts,.noprint,footer{display:none!important}body{background:#fff}.card{border:0}}
@@ -163,4 +160,4 @@ $('fcl').onsubmit=async e=>{e.preventDefault();try{await api('api/auth/clave',{a
 (async()=>{YO=await api('api/auth/yo');pinta();await cargaEmp();$('tAdmin').hidden=!['admin','gerencia'].includes(YO.rol);
  if(!['admin','gerencia','lider','direccion'].includes(YO.rol))document.querySelector('[data-v=form]').hidden=true;
  ET=await api('api/etapas');ET.forEach(e=>$('fe').add(new Option(e.nombre,e.codigo)));await cargar();if(location.hash==='#perfil'){$('miClave').click();$('clA').focus()}})();
-</script><script src="marca.js"></script><script src="fondo.js"></script><script src="acceso.js"></script><script src="numeros.js"></script><script src="tema.js"></script></body></html>
+</script><script src="marca.js"></script><script src="nav.js"></script><script src="acceso.js"></script><script src="numeros.js"></script><script src="tema.js"></script></body></html>

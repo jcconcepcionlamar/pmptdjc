@@ -15,7 +15,7 @@ const path = require('path');
 const express = require('express');
 const { Client } = require('pg');
 const nodemailer = require('nodemailer');
-const { db, resetPool, syncJira, syncPortfolio, testJira, fetchJira, extraFields } = require('./sync-jira');
+const { db, resetPool, aplicarEsquema, syncJira, syncPortfolio, testJira, fetchJira, extraFields } = require('./sync-jira');
 
 const bpm = require('./bpm');
 const permisos = require('./permisos');
@@ -215,19 +215,33 @@ app.post('/api/send-report', localOnly, async (req, res) => {
 
 app.get('/api/jira/diagnostico', permisos.exigir('sync'), async (_req, res) => { try { res.json(await require('./sync-jira').diagnostico()); } catch (err) { res.status(500).json({ error: err.message }); } });
 
+// Historial completo de la base (todo lo sincronizado de Jira + lo sugerido) para revisar o llevar a Excel
+app.get('/api/jira/historial.csv', permisos.exigir('exportar'), async (_req, res) => {
+  try {
+    const cols = [['Clave', 'clave'], ['Resumen', 'resumen'], ['Estado', 'estado'], ['Abierto', "CASE WHEN abierto THEN 'SI' ELSE 'NO' END"], ['Tipo', 'tipo'], ['Proyecto', 'proyecto_clave'], ['Creada', 'creada'],
+      ['Resuelta', "to_char(resuelta AT TIME ZONE 'America/Santo_Domingo', 'YYYY-MM-DD HH24:MI')"], ['Prioridad en Jira', 'prioridad'], ['Prioridad sugerida', 'prioridad_inferida'], ['Motivo de la sugerencia', 'prioridad_motivo'], ['Prioridad No', 'prioridad_no'],
+      ['Clasificación en Jira', 'clasificacion'], ['Clasificación sugerida', 'clasif_inferida'], ['Confianza %', 'clasif_confianza'], ['Developer_técnico', 'developer'], ['Analista_funcional', 'analista'],
+      ['Empresa_cliente', 'empresa_cliente'], ['Producto', 'producto'], ['Área/Módulo', 'modulo'], ['Causa', 'causa']];
+    const { rows } = await db().query(`SELECT ${cols.map(([n, c], i) => `${c} AS c${i}`).join(', ')} FROM jira_issues ORDER BY creada DESC, clave`);
+    const q = v => { v = v == null ? '' : v instanceof Date ? v.toISOString().slice(0, 10) : String(v); return /[",\n\r;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="historial_jira_${new Date().toISOString().slice(0, 10)}.csv"` });
+    res.send('\uFEFF' + [cols.map(c => c[0]).join(','), ...rows.map(r => cols.map((_, i) => q(r['c' + i])).join(','))].join('\r\n'));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // ── Sincronización ──────────────────────────────────────────────────────────
 let syncing = false;
-app.post('/api/sync', permisos.exigir('sync'), async (_req, res) => {
+app.post('/api/sync', permisos.exigir('sync'), async (req, res) => {
   if (syncing) return res.status(409).json({ error: 'Ya hay una sincronización en curso.' });
   syncing = true;
-  try { const upserted = await syncJira(); const epics = await syncPortfolio(); res.json({ upserted, epics }); }
+  try { const upserted = await syncJira({ completa: req.body?.completa === true }); const epics = await syncPortfolio(); res.json({ upserted, epics }); }
   catch (err) { console.error('[api/sync]', err.message); res.status(500).json({ error: err.message }); }
   finally { syncing = false; }
 });
 
 // Esquema al arrancar (idempotente) y administrador inicial desde ADMIN_EMAIL
 (async () => {
-  await db().query(fs.readFileSync(path.join(__dirname, 'db', 'schema.sql'), 'utf8'));
+  await aplicarEsquema();
   const admin = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
   if (admin) await db().query(`INSERT INTO usuarios (email, nombre, rol) VALUES ($1, $2, 'admin') ON CONFLICT (email) DO NOTHING`, [admin, process.env.ADMIN_NAME || 'Administrador']);
   // Contraseña inicial del administrador (solo si aún no tiene una)

@@ -1,17 +1,12 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gestión de Proyectos Inteligente · Desempeño</title><link rel="stylesheet" href="bpstec.css">
 <style>
-.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}.tabs button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;color:var(--dark)}
-.tabs button[aria-selected=true]{background:var(--dark);color:#fff}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
-.kpi b{display:block;font-size:22px;color:#008888}.kpi small{color:var(--muted);font-size:11px}
 .ok{color:#5FA037}.warn{color:#c0661a}.bad{color:#C2402A}.na{color:var(--muted)}
 tr.inac{opacity:.5}.acts{display:flex;gap:6px;flex-wrap:wrap}.acts .btn{padding:6px 10px;font-size:12px}
-.aviso{border:1px dashed #d9b48a;background:#fff8ef;color:#8a4a10;border-radius:10px;padding:8px 12px;font-size:12px;margin-bottom:12px}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:7px;border-bottom:1px solid var(--line)}td.n,th.n{text-align:right}
-#rep{display:none}.rep-h{background:#008888;color:#fff;display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:10px 10px 0 0}
+#rep{display:none}.rep-h{background:var(--green);color:#fff;display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:10px 10px 0 0}
 .rep-h .lg{background:#fff;border-radius:8px;padding:5px 8px}.rep-h img{height:30px;display:block}.rep-h h2{margin:0;font-size:18px;color:#fff}.rep-h .r{margin-left:auto;text-align:right;font-size:11px}
-.score{font-size:40px;font-weight:800;color:#008888}
+.score{font-size:40px;font-weight:800;color:var(--green)}
 .pie{font-size:10px;color:var(--muted);text-align:center;border-top:1px solid var(--line);padding-top:6px;margin-top:12px}
 @media print{body>*:not(#rep){display:none!important}#rep{display:block!important}body{background:#fff!important}canvas{display:none!important}.card{box-shadow:none;border:0}.salto{page-break-before:always}}
 </style></head><body>
@@ -58,7 +53,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 </main>
 
 <div id="rep"></div>
-<footer style="text-align:center;font-size:11px;color:#b9d3ff;padding:14px"><span class="bEmp"></span> · Confidencial</footer>
+<footer style="text-align:center;font-size:11px;color:var(--muted);padding:14px"><span class="bEmp"></span> · Confidencial</footer>
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(u,b){const r=await fetch(u,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(r.status===401)location.href='/login.html?r=/desempeno.html';if(!r.ok)throw new Error(j.error||'Error '+r.status);return j}
@@ -108,7 +103,7 @@ async function cargarRes(){try{const l=(await api('api/desempeno/extracciones'))
 $('selExt').onchange=cargarRes;
 
 const enc=(t,sub)=>`<div class="rep-h"><span class="lg"><img src="${EMPRESA.logo||'logo.png'}" alt=""></span><div><h2>${esc(t)}</h2><div style="font-size:12px">${esc(sub)}</div></div><div class="r">Período ${RES.extraccion.desde} → ${RES.extraccion.hasta}<br>Generado ${new Date().toLocaleDateString('es-DO')}<br><b>CONFIDENCIAL</b></div></div>`;
-const pie=`<div class="pie">${esc(MARCA)} · Confidencial · ${esc([EMPRESA.direccion,EMPRESA.telefono].filter(Boolean).join(' · '))} · Generado ${new Date().toLocaleString('es-DO')}</div>`;
+const pie=()=>`<div class="pie">${esc(MARCA)} · Confidencial · ${esc([EMPRESA.direccion,EMPRESA.telefono].filter(Boolean).join(' · '))} · Generado ${new Date().toLocaleString('es-DO')}</div>`;
 const DIM={productividad:'Productividad y cumplimiento',valor:'Complejidad, valor y aporte',registro:'Disciplina de registro de tiempo',documentacion:'Calidad documental',plazos:'Plazos y SLA',calidad:'Calidad de entregas y retrabajo',comunicacion:'Seguimiento y comunicación'};
 function individual(e){const k=e.kpis,emp=e.empleado,site=(EMPRESA.jira_site||'');
  const cards=[['Asignados',k.asignados],['Resueltos',k.resueltos],['Tickets con registro',k.trabajados],['Horas',`${k.horas} / ${k.horas_esperadas}`],['Cobertura de horas',fmt(k.cobertura,'%'),sem(k.cobertura,95)],['Días con registro',fmt(k.disciplina,'%'),sem(k.disciplina,100)],['Registro oportuno',fmt(k.oportunidad,'%'),sem(k.oportunidad,95)],['A tiempo',fmt(k.plazos,'%'),sem(k.plazos,90)],['Cumplimiento',fmt(k.cumplimiento,'%'),sem(k.cumplimiento,90)],['Documentación',fmt(k.documentacion,'%'),sem(k.documentacion,95)],['Story Points',k.cobertura_estimacion==null||k.cobertura_estimacion===0?'No estimado':k.puntos],['Lead time (mediana)',fmt(k.lead_mediana,' días')]];
@@ -122,14 +117,14 @@ function individual(e){const k=e.kpis,emp=e.empleado,site=(EMPRESA.jira_site||''
  <h3>Resultados por dimensión</h3><table><tr><th>Dimensión</th><th class="n">Peso</th><th class="n">Nota</th></tr>${Object.entries(DIM).map(([d,n])=>`<tr><td>${n}</td><td class="n">${RES.pesos[d]}%</td><td class="n">${e.dimensiones[d]==null?'<span class="na">Requiere evidencia / revisión humana</span>':e.dimensiones[d]}</td></tr>`).join('')}</table>
  <h3>Plan individual 30 / 60 / 90 días</h3><table><tr><th style="width:90px">Horizonte</th><th>Acción acordada, meta, responsable y fecha</th></tr>${['30 días','60 días','90 días'].map(h=>`<tr><td>${h}</td><td style="height:44px"></td></tr>`).join('')}</table>
  <p style="font-size:12px;margin-top:14px">Comentarios del colaborador: ______________________________________________</p>
- <p style="font-size:12px">Firma líder: ____________________ &nbsp; Firma colaborador: ____________________ &nbsp; Fecha: __________</p>${pie}</div>`}
+ <p style="font-size:12px">Firma líder: ____________________ &nbsp; Firma colaborador: ____________________ &nbsp; Fecha: __________</p>${pie()}</div>`}
 function consolidado(){const m=RES.manifiesto;return `<div class="card">${enc('Informe consolidado de desempeño','Agregados por equipo · sin ranking individual')}
  <div class="kpis">${[['Colaboradores',m.colaboradores],['Evaluados',m.elegibles],['Excluidos',m.excluidos],['Pendientes de validar',m.pendientes_validacion],['Tickets',RES.extraccion.tickets],['Registros de tiempo',RES.extraccion.worklogs]].map(([a,b])=>`<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join('')}</div>
- <table>${$('tEq').innerHTML}</table><h3>Limitaciones de los datos</h3><p style="font-size:12px">${esc(RES.extraccion.notas||'')}</p>${pie}</div>`}
+ <table>${$('tEq').innerHTML}</table><h3>Limitaciones de los datos</h3><p style="font-size:12px">${esc(RES.extraccion.notas||'')}</p>${pie()}</div>`}
 function imprimir(html){$('rep').innerHTML=html;setTimeout(()=>window.print(),300)}
 $('cons').onclick=()=>RES&&imprimir(consolidado());
 $('csv').onclick=()=>{if(!RES)return;const cols=['nombre','rol','equipo','lider','dias_laborables','asignados','resueltos','trabajados','pendientes_corte','vencidos_abiertos','horas','horas_esperadas','cobertura','disciplina','oportunidad','con_fecha','a_tiempo','plazos','cumplimiento','puntos','cobertura_estimacion','documentacion','lead_mediana','puntuacion','cobertura_pesos'];
  const q=v=>v==null?'':`"${String(v).replace(/"/g,'""')}"`;const rows=RES.evaluaciones.map(e=>({...e.empleado,...e.kpis,puntuacion:e.puntuacion,cobertura_pesos:e.cobertura_pesos}));
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+[cols.join(','),...rows.map(r=>cols.map(c=>q(r[c])).join(','))].join('\n')],{type:'text/csv'}));a.download=`${MARCA.replace(/\W+/g,'_')}_Desempeno_${RES.extraccion.desde}_${RES.extraccion.hasta}.csv`;a.click()};
 cargarRes();
-</script><script src="marca.js"></script><script src="fondo.js"></script><script src="acceso.js"></script><script src="numeros.js"></script><script src="tema.js"></script></body></html>
+</script><script src="marca.js"></script><script src="nav.js"></script><script src="acceso.js"></script><script src="numeros.js"></script><script src="tema.js"></script></body></html>
